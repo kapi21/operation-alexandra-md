@@ -521,8 +521,11 @@ static void spawnEnemy(u8 i)
         e->type = TYPE_MAP[d->type]; e->vert = (d->type == 4 || d->type == 5);
         e->w = 16; e->h = (e->type == EN_ALMEJA || e->type == EN_ALMEJA_D || e->type == EN_PLANTA || e->type == EN_TORRETA || e->type == EN_PULPO || e->type == EN_BOMBONA) ? 16 : 8;      // pulpo: solo la cabeza (16x16) choca y recibe balas; los pies son decorativos, como en el original
         if (e->vert) { e->min = e->y; e->max = e->y + d->range; }
-        else         { e->min = e->x; e->max = e->x + d->range; }   // el original siempre arranca hacia la derecha / abajo
+        else         { e->min = e->x; e->max = e->x + d->range; }
         e->dir = (e->type == EN_DISPARADOR) ? d->dir : 1; e->hp = ENEMY_HP; e->t = 0; e->ex = NULL; e->ph = 0; e->step = 0;
+        // los que miran a la izquierda (tipos _IZQ) empiezan al final de su recorrido y van hacia la izquierda (Coge_Supersprites:
+        // DESP = IDESP y X = X + IDESP); los demas, al principio y hacia la derecha / abajo
+        if (d->dir < 0 && !e->vert && e->type != EN_DISPARADOR && e->type != EN_RANAS) { e->x = e->max; e->dir = -1; }
         e->cad = d->cad; e->fl = 0; e->frm = 0; e->tm = 0; e->acc = 0;
         if (e->type == EN_RANA) { e->hp = 1; e->cd = rndRange(25, 125); }
         else if (e->type == EN_DISPARADOR) { e->hp = 4; e->cd = d->cad; }

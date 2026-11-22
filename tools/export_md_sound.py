@@ -185,9 +185,12 @@ def synth_door(kind):
         data += bytes((fr & 255, fr >> 8, min(127, int(tl)), nz_byte(att, rate)))
     return data
 
-# variantes para elegir de oido en la prueba de sonido (FX 22-27 en el menu); el juego usa la que diga CHOSEN
+# elegidos de oido por el usuario en la consola (22-nov) entre 3 variantes de cada uno: disparo normal = A (pistola seca),
+# disparo largo de la Tommy Gun = B (fusil), puerta = A (motor electrico). Poner SHOW_VARIANTS = True para volver a oirlas todas
+# en la prueba de sonido (van al final de la lista de efectos).
+CHOSEN_SHOT, CHOSEN_SHOT_L, CHOSEN_DOOR = 'A', 'B', 'A'
+SHOW_VARIANTS = False
 SHOT_VARIANTS, DOOR_VARIANTS = "ABC", "ABC"
-CHOSEN_SHOT, CHOSEN_DOOR = 'A', 'A'
 FX_SHOT, FX_SHOT_L, FX_DOOR = 0, 19, 12
 # parche FM de cada efecto (antes estaba fijo en sound.c): 0 lead, 1 grave metalico, 2 campana
 FX_PATCH = [0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 0, 0, 0, 0, 0, 1]
@@ -227,12 +230,13 @@ def main():
         else: fx.append((0, n, d))
     # disparo del heroe y puerta automatica: sintetizados (la version elegida) + todas las variantes al final para la prueba de sonido
     s = synth_shot(CHOSEN_SHOT); fx[FX_SHOT] = (fx[FX_SHOT][0], len(s) // 4, s)
-    s = synth_shot(CHOSEN_SHOT, True); fx[FX_SHOT_L] = (fx[FX_SHOT_L][0], len(s) // 4, s)
+    s = synth_shot(CHOSEN_SHOT_L); fx[FX_SHOT_L] = (fx[FX_SHOT_L][0], len(s) // 4, s)
     s = synth_door(CHOSEN_DOOR); fx[FX_DOOR] = (fx[FX_DOOR][0], len(s) // 4, s)
     patch = list(FX_PATCH)
     patch[FX_SHOT] = patch[FX_SHOT_L] = 1; patch[FX_DOOR] = 1
-    for v in SHOT_VARIANTS: s = synth_shot(v); fx.append((0, len(s) // 4, s)); patch.append(1)
-    for v in DOOR_VARIANTS: s = synth_door(v); fx.append((0, len(s) // 4, s)); patch.append(1)
+    if SHOW_VARIANTS:
+        for v in SHOT_VARIANTS: s = synth_shot(v); fx.append((0, len(s) // 4, s)); patch.append(1)
+        for v in DOOR_VARIANTS: s = synth_door(v); fx.append((0, len(s) // 4, s)); patch.append(1)
     h = open("ports/md/src/sound_data.h", "w"); c = open("ports/md/src/sound_data.c", "w")
     h.write("#ifndef SOUND_DATA_H\n#define SOUND_DATA_H\n#include <genesis.h>\n"
             "// Generado por tools/export_md_sound.py. Musica: 7 bytes por fotograma (3 tonos u16 + ruido u8); efectos: 3 bytes (tono u16 del canal + ruido u8)\n"
