@@ -889,7 +889,7 @@ static bool optConfirm(void)              // borrar record: ARE YOU SURE? NO / Y
 static void optionsScreen(void)
 {
     u8 sel = 0; u16 prev = 0xFFFF;
-    bool songChanged = FALSE;
+    bool songChanged = FALSE, musicOn = TRUE;
     optDraw(sel);
     for (;;)
     {
@@ -912,7 +912,10 @@ static void optionsScreen(void)
                 case OP_DIFF: opt.diff = (opt.diff + 3 + d) % 3; break;
                 case OP_BUTTONS: opt.swap ^= 1; break;
                 case OP_UPJUMP: opt.upjump ^= 1; break;
-                case OP_TEST: testSel = (testSel + 3 + NUM_FX + d) % (3 + NUM_FX); break;
+                case OP_TEST:
+                    testSel = (testSel + 3 + NUM_FX + d) % (3 + NUM_FX);
+                    if (testSel >= 3 && musicOn) { soundStop(); musicOn = FALSE; songChanged = TRUE; }     // en los efectos, sin musica (la del menu vuelve al salir)
+                    break;
                 default: d = 0; break;
             }
             if (d) { soundVolume(opt.music, opt.sfx); fxPlay(FX_MENU_OPCION); optDraw(sel); }
@@ -921,12 +924,12 @@ static void optionsScreen(void)
         if (!(e & (BUTTON_A | BUTTON_C | BUTTON_START))) continue;
         if (sel == OP_TEST)
         {
-            if (testSel < 3) { songPlay(TEST_SONGS[testSel]); songChanged = TRUE; } else fxPlay(testSel - 3);
+            if (testSel < 3) { songPlay(TEST_SONGS[testSel]); songChanged = TRUE; musicOn = TRUE; } else fxPlay(testSel - 3);
         }
         else if (sel == OP_INTRO)
         {
             introPlay(); cpcEnd();
-            titleGfx(); songPlay(&song_menu); songChanged = FALSE;
+            titleGfx(); songPlay(&song_menu); songChanged = FALSE; musicOn = TRUE;
             optDraw(sel); prev = 0xFFFF;
         }
         else if (sel == OP_CLEAR)
