@@ -209,7 +209,7 @@ static void hudUpdate(u8 hp)
 
 // ---------------- sonido (PSG) ----------------
 // Reproductor Arkos del original ejecutado en Python (tools/arkos.py) y convertido a PSG (tools/export_md_sound.py):
-// musica y efectos son flujos de registros prerenderizados a 50 Hz; aqui se reproducen a 50 Hz reales (en NTSC se salta 1 de cada 6 fotogramas).
+// musica y efectos son flujos de registros prerenderizados a 50 Hz; la HInt los reproduce a 50 Hz reales en PAL y en NTSC.
 // Un efecto ocupa el canal de tono que tenia en el original (silencia a la musica en ese canal) y, si usa ruido, el canal de ruido.
 enum { FX_DISPARO_PROTA, FX_SALTO, FX_ATERRIZAJE, FX_EXP_PEQUENA, FX_EXP_GRANDE, FX_DISP_ARTEFACTO, FX_DISP_BIOLOGICO, FX_IMP_ART_CERRADO,
        FX_IMP_ART_ABIERTO, FX_IMP_BIOLOGICO, FX_IMP_DISP_PROTA, FX_IMP_ENEM_PROTA, FX_ABRE_PUERTA, FX_COGER_OBJETO, FX_USAR_OBJETO,
@@ -276,7 +276,7 @@ static void fmLoadP(u8 part, u8 c, u8 pat)
     YM2612_writeReg(part, 0xB4 + c, 0xC0);              // salida izquierda y derecha
 }
 static void fmLoad(u8 c, u8 pat) { fmLoadP(1, c, pat); }          // efectos: canales FM 4 y 5
-static void soundTick(void)          // un paso de 50 Hz (lo llama la HInt cada 6 interrupciones, 5 en PAL)
+static void soundTick(void)          // un paso de 50 Hz (lo llama la HInt con un acumulador: 4,8 HInt por paso en NTSC, 4 en PAL)
 {
     u16 bus = Z80_getAndRequestBus(TRUE);
     if (sFxStop) { sFxStop = FALSE; for (u8 c = 0; c < 2; c++) { if (fmFx[c]) YM2612_writeReg(0, 0x28, 0x04 + c); fmFx[c] = NULL; } }
@@ -462,9 +462,15 @@ static void vintCb(void)
 static bool snowOn = FALSE;
 static u8 snowStep = 0, snowT = 0;
 
+// El juego va a 50 pasos por segundo como el CPC en cualquier consola: en NTSC (60 Hz) se espera un vblank de mas cada 5 pasos,
+// asi que la velocidad, los saltos y todos los temporizadores son los del original tambien en una Mega Drive americana/japonesa.
+static bool ntsc = FALSE;
+static u8 ntscN = 0;
+
 static void frameEnd(void)
 {
     SYS_doVBlankProcess();
+    if (ntsc && ++ntscN >= 5) { ntscN = 0; SYS_doVBlankProcess(); }
     // Paletas: SIEMPRE en el vblank y por CPU justo despues del proceso de vblank (cambiarlas con el haz dibujando o encolarlas por DMA detras de los tiles de
     // sprites dejaba puntos de basura sobre el HUD en el parpadeo de la luz)
     if (palPending)
@@ -748,7 +754,7 @@ static void bossEnding(Sprite* heroSpr, u8 hp)    // ending (H Boss.asm)
             showText(TEXTO_7);                                       // espera una tecla
             for (u8 k = 0; k < 4; k++) { SPR_setFrame(ex[k], 5); SPR_setVisibility(ex[k], VISIBLE); }
         }
-        for (u16 f = 0; f < 300; f++)                                // 250 frames de 50 Hz
+        for (u16 f = 0; f < 250; f++)                                // 250 pasos de 50 Hz (original)
         {
             bossShake(f);
             if (phase == 0)
@@ -908,7 +914,7 @@ static void titleScreen(void)
     for (;;)                                                    // "PRESS FIRE TO PLAY" parpadea cada 25 fotogramas (50 Hz)
     {
         frameEnd();
-        if (++t >= 30) { t = 0; on = !on; titlePress(on); }
+        if (++t >= 25) { t = 0; on = !on; titlePress(on); }
         if (JOY_readJoypad(JOY_1) & FIRE) break;
 #ifdef TEST_TITLEAUTO
         { if (++af == 150) break; }     // prueba: pulsa fuego solo a los ~2,5 s
@@ -933,6 +939,7 @@ int main(bool hardReset)
     hiLoad();
     VDP_setHInterrupt(TRUE);
     sHintRate = IS_PAL_SYSTEM ? 200 : 240;
+    ntsc = !IS_PAL_SYSTEM;
     SPR_init();
     PSG_reset();
 
@@ -1550,13 +1557,13 @@ int main(bool hardReset)
                 if (deadT >= 28) { SPR_releaseSprite(heroEx); heroEx = NULL; }
                 else SPR_setFrame(heroEx, EXSEQ[deadT / 4]);
             }
-            if (deadT < 180) VDP_setHorizontalScroll(BG_B, (deadT & 1) ? 4 : 0);        // temblor del fondo
-            else if (deadT == 180)
+            if (deadT < 150) VDP_setHorizontalScroll(BG_B, (deadT & 1) ? 4 : 0);        // temblor del fondo (150 pasos del original)
+            else if (deadT == 150)
             {
                 VDP_setHorizontalScroll(BG_B, 0);
                 for (u8 g = 0; g < 9; g++) hudPut(hud_gameover[g], 16 + g, 14);
             }
-            else if (deadT >= 480) gameOver = TRUE;
+            else if (deadT >= 400) gameOver = TRUE;                                     // 150 + 250 pasos (original)
         }
         if (hudDirty) { hudUpdate(hp); hudDirty = FALSE; }
 

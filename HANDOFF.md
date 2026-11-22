@@ -7,6 +7,8 @@ _Última sesión: 2026-11-22 — Sonido Arkos→PSG/FM (música + 20 efectos, ex
 - **Confirmado en consola**: música/efectos FM, explosiones de gas, luz sin basura, babosas (4 px), título, posición inicial, caja del jefe, cristales de hielo.
 - **Confirmados también (22-nov, tarde)**: SRAM, pausa, almeja vertical y los 4 arreglos de la revisión de código (destello del jefe por vblank con `palFlash/flashPal`, `god` a nivel de fichero y reiniciado en `resetGame`, C no alterna `god` con START pulsado, `hudPanel(FALSE)` repinta `dbgDraw`/`godDraw`). Pendientes de la revisión: ver ROADMAP.md.
 - **Siguiente (ver ROADMAP.md)**: efecto del rayo de la 33, menú de opciones (idioma EN/FR/ES, modo desarrollador), créditos finales, música propia jefe/final, FX_menu_* restantes.
+- **50 Hz en todas las consolas (22-nov, SIN PROBAR en consola)**: `frameEnd()` espera un vblank de más cada 5 pasos en NTSC (`ntsc`/`ntscN`), así la lógica va a 50 pasos/s como el CPC. Temporizadores devueltos a los del original: muerte 150 + 250 pasos (antes 180/480), final del jefe 250 (antes 300), parpadeo del título 25 (antes 30). En PAL solo cambian esos tiempos; en NTSC (BlastEm) todo va un 20 % más lento que antes, a la velocidad del original.
+- **Git** (22-nov): repositorio local en la raíz, rama `main`. Fuera del repo: emuladores, binarios de la EverDrive, fotos `.jpeg` de la raíz, `ports/md/out/`. Hacer commit tras cada ROM confirmada.
 - Compilar SIEMPRE desde PowerShell; exportadores sin argumentos; el sonido va por la HInt.
 
 

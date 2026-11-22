@@ -11,7 +11,8 @@ Mundo de 50 pantallas*, héroe*, disparo*, todos los enemigos* (babosa, ranas, a
 - Bugs corregidos y confirmados en consola (22-nov): destello del jefe en el vblank, START+C ya no activa el modo dios, modo dios se reinicia por partida, G/numero de pantalla se repintan tras texto/pausa.
 
 ## Revision de codigo (22-nov), pendiente
-- 50/60 Hz: la logica va por fotograma (NTSC 20% mas rapido) y algunos temporizadores estan escalados a 60 Hz y otros no.
+- 50/60 Hz: HECHO (22-nov, sin probar en consola): logica a 50 pasos/s tambien en NTSC; temporizadores con los valores del original.
+- Proyecto en git (rama main, commit por cada ROM confirmada en consola).
 - `loadScreen` lento (1120 `VDP_setTileMapXY` + tiles por CPU): usar `VDP_setTileMapDataRectEx` + DMA.
 - Limpiar restos (SYS_disableInts en hudPut/restoreStatic/titleText, `hintN`, `sfxUpdate`, comentarios viejos); comprobar NULL de `SPR_addSprite`; textos a tabla por idioma; partir main.c; poner el proyecto en git.
 - Animacion de la planta: PSEQ tiene 26 valores para 30 pasos (comprobar con el ASM).
