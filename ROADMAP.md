@@ -3,10 +3,7 @@
 Revisado el 2026-11-22. El detalle técnico está en [HANDOFF.md](HANDOFF.md).
 
 ## Hecho y confirmado en consola
-Pantalla de carga e intro del original · título con BEST/LAST SCORE y "MD VERSION KAPITOSTES 2026" · 50 pantallas con su navegación · héroe, salto, disparo corto/largo en 3 direcciones · todos los enemigos (babosa, ranas, almejas, disparador, planta, torretas, pulpos, bombona) · objetos, puertas y sus cadenas (gasolina, válvula, bombona) · textos del protagonista · luz, nieve y rayo · tiles mortales · jefe y pantalla final · muerte y GAME OVER · pausa como el original · puntuación máxima en SRAM · música y efectos en FM · ritmo de 50 Hz en PAL y NTSC · cambio de pantalla rápido · textos en inglés, español y francés · menú del título, opciones guardadas en SRAM y créditos · presentación de personajes y rodillo final · modo desarrollador · MODO MD (fundidos, penumbra con sombra del VDP, nieve de copos en tres capas).
-
-## Sonido (22-nov)
-- Hecho: disparo del héroe = versión A (pistola seca), disparo largo de la Tommy Gun = versión B (fusil), puertas = versión A (motor eléctrico), elegidos de oído en la consola (`synth_shot`/`synth_door`; `SHOW_VARIANTS = True` vuelve a poner las variantes en la prueba de sonido).
+Pantalla de carga e intro del original · título con BEST/LAST SCORE y "MD VERSION KAPITOSTES 2026" · 50 pantallas con su navegación · héroe, salto, disparo corto/largo en 3 direcciones · todos los enemigos (babosa, ranas, almejas, disparador, planta, torretas, pulpos, bombona) · objetos, puertas y sus cadenas (gasolina, válvula, bombona) · textos del protagonista · luz, nieve y rayo · tiles mortales · jefe y pantalla final · muerte y GAME OVER · pausa como el original · puntuación máxima en SRAM · música y efectos en FM · ritmo de 50 Hz en PAL y NTSC · cambio de pantalla rápido · textos en inglés, español y francés · menú del título, opciones guardadas en SRAM y créditos · presentación de personajes y rodillo final · modo desarrollador · MODO MD (fundidos, penumbra con sombra del VDP, nieve de copos en tres capas) · sonidos nuevos de disparo y puerta · enemigos `_IZQ` arrancando como el original.
 
 ## Ideas para después (propuestas el 22-nov, por orden de interés)
 - **Mapa en la pausa**: las 50 pantallas, las visitadas iluminadas y dónde estás (se puede generar con la navegación y `mapa operation alexandra.jpg`).
