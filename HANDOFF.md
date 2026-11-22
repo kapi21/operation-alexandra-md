@@ -1,6 +1,6 @@
 # HANDOFF - Operation Alexandra (Mega Drive)
 
-_Actualizado: 2026-11-22. Qué falta y en qué orden: [ROADMAP.md](ROADMAP.md)._
+_Última sesión: 2026-11-22 — Release v0.9 (git + GitHub privado, revisión de código, intro y pantalla de carga del original, idiomas, menús y opciones, MODO MD, créditos, sonidos nuevos). Qué falta y en qué orden: [ROADMAP.md](ROADMAP.md)._
 
 ## Estado
 Remake de *Operation Alexandra* (Amstrad CPC 64 KB, 2018, GPL v3) para **Mega Drive** con SGDK 2.11: esencia del original y tecnología MD.
@@ -10,6 +10,14 @@ rayo, jefe, pantalla final, pausa como el original, puntuación máxima en SRAM 
 
 - Repositorio: git en la raíz, rama `main`, remoto **privado** https://github.com/kapi21/operation-alexandra-md. Commit + `git push` cada vez que el usuario confirma una ROM en consola.
 - El experimento de port a Master System se quitó del repositorio (sigue en el historial, commit `cb3c1be`).
+
+## Hecho reciente (2026-11-22 — de remake jugable a release v0.9)
+- Proyecto en git y en GitHub privado; experimento de Master System fuera del repositorio; HANDOFF/ROADMAP/README reescritos.
+- Revisión de código: destello del jefe en el vblank, modo dios, 50 pasos/s también en NTSC, `loadScreen` 7× más rápido, código partido en `sound.c` e `intro.c`, NULL de sprites.
+- Del original: efecto del rayo (33+), pausa como `Pinta_HUD_Input_Fin`, pantalla de carga e intro sacadas del disco y emuladas (con paso de página como el original), planta de 30 pasos, pulpo que se gira al tocar al héroe, `FX_imp_disp_prota`, enemigos `_IZQ` arrancando al final de su recorrido.
+- Nuevo: idiomas EN/ES/FR (letras extra en la fuente), menú del título, opciones en SRAM, créditos, presentación de personajes y rodillo final, modo desarrollador (↑↑↓↓←→←→BA), MODO MD (fundidos, sombra del VDP, nieve de copos), disparo y puerta sintetizados (elegidos de oído).
+- **Release v0.9**: `release/operation-alexandra-md-v0.9.bin` (checksum 0x1526, 768 KB; no va al repositorio) + `release/README.txt`. Todo confirmado en consola por el usuario salvo la v0.9 en sí (solo cambia la versión en el título y la cabecera).
+- **Contacto con 4MHz** (2026-11-22): enviado mensaje por https://www.4mhz.es/contacto/ presentando el port y pidiendo permiso para publicarlo; a la espera de respuesta. No se habló de comercializarlo.
 
 ## Compilar y probar
 - **Compilar siempre desde PowerShell**: `& .\ports\md\build.bat` (desde bash falla sin avisar por el espacio de la ruta). ROM: `ports/md/out/rom.bin`.
