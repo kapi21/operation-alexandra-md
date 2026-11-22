@@ -420,6 +420,10 @@ static void fadeOut(void)
     u16 src[64]; PAL_getColors(0, src, 64);
     for (s8 k = 7; k >= 0; k--) { frameEnd(); frameEnd(); fadeWrite(src, k); }
     VDP_setEnable(FALSE);
+    frameEnd();
+    // con la pantalla ya apagada se devuelve la paleta: si la pantalla siguiente no carga otra (p. ej. del titulo a las opciones,
+    // que comparten fondo), fadeIn sube desde negro hasta esta y no se queda en negro
+    PAL_setColors(0, src, 64, CPU);
     faded = TRUE; fadeBusy = FALSE;
 }
 static void fadeIn(void)
@@ -1246,7 +1250,11 @@ static void titleScreen(void)
         frameEnd();
         u16 j = JOY_readJoypad(JOY_1), e = j & ~prev; prev = j;
 #ifdef TEST_TITLEAUTO
+  #ifdef TEST_OPTAUTO
+        if (++af == 100) e = BUTTON_DOWN; else if (af == 150) e = BUTTON_A;     // prueba: entra en OPCIONES
+  #else
         if (++af == 150) e = BUTTON_A;           // prueba: elige START GAME a los ~3 s
+  #endif
 #endif
         if (j) idle = 0;
         else if (++idle >= 1500)                 // 30 s sin tocar nada: la intro (como la demo de los juegos de consola)
