@@ -1,52 +1,35 @@
-# Operation Alexandra — ports / escena retro
+# Operation Alexandra — remake para Mega Drive
 
-Proyecto alrededor del juego **Operation Alexandra** (Amstrad **CPC 64 KB** Mode 0, GPL v3): documentación del original, experimento de port a **Sega Master System**, e ideas de remake (destino consola preferido: **Mega Drive**).
+Remake para **Sega Mega Drive** de *Operation Alexandra* (Amstrad CPC 64 KB, 2018), fiel al original en mecánica y datos y aprovechando el hardware de la MD (más colores, sonido FM). Se prueba en consola real con una Mega EverDrive Pro.
 
-## Empezar aquí
+- **[HANDOFF.md](HANDOFF.md)**: cómo está hecho, cómo compilar y probar.
+- **[ROADMAP.md](ROADMAP.md)**: qué falta.
 
-1. **[HANDOFF.md](HANDOFF.md)** — estado de sesión y próximo paso
-2. **[docs/ideas-escena-retro.md](docs/ideas-escena-retro.md)** — dirección (MD preferido; MSX2 = max reuso ASM)
-3. **[docs/continuar.md](docs/continuar.md)** — prototipo SMS
-4. **[docs/handoff.md](docs/handoff.md)** — detalle técnico SMS
-5. **[CONTINUAR.txt](CONTINUAR.txt)** — recordatorio de una línea
+## Compilar
 
-## Estado
-
-| Área | Estado |
-|------|--------|
-| Fuente CPC | `operation-alexandra/` (intacta; CPC 64 KB, sprites software) |
-| Remake Mega Drive | `ports/md/` — **jugable en hardware real**: 49 pantallas, combate, HUD, 1 efecto de sonido (`ports\md\deploy.bat`) |
-| Prototipo SMS | Pantalla 18 + héroe + scroll — **pausado** el rewrite completo en C |
-| Dirección | Remake fiel; consola preferida **Mega Drive**; alt. **MSX2** ([ideas](docs/ideas-escena-retro.md)) |
-
-### Compilar el prototipo SMS
+Requiere SGDK 2.11 en `C:\SGDK`. Desde PowerShell:
 
 ```powershell
-cd "c:\@MIS PROYECTOS\OPA_SMS"
-.\build_test.bat
+.\ports\md\build.bat      # ROM en ports\md\out\rom.bin
+.\ports\md\deploy.bat     # compila y envía a la EverDrive por USB
 ```
 
-ROM: `bin\test.sms`
+Los datos de `ports/md/src/*_data.c` se generan con los scripts de `tools/` (Python 3.11 + numpy + Pillow + z80) a partir del juego original en `operation-alexandra/`.
 
-## Estructura del repo
+## Estructura
 
 ```
-OPA_SMS/
-├── operation-alexandra/   # Juego original (ASM, assets, música)
-├── src/                   # Prototipo SMS (fuentes activas)
-├── tools/                 # Scripts de conversión CPC→SMS
-├── bin/  build/           # ROM e intermedios
-├── lib/devkitsms/         # DevKitSMS
-├── Emulicious/            # Emulador local
-├── ports/sms/             # Notas + artifacts del experimento SMS
-├── docs/                  # Handoff, ideas, arquitectura
-└── archive/               # Zips, scratch, experimentos viejos
+operation-alexandra/   juego original: código ASM, gráficos, música, disco y documentos
+ports/md/              remake de Mega Drive (SGDK)
+tools/                 conversores del original a datos de Mega Drive
+docs/                  documentación del original y capturas
+everdrive/             scripts para enviar la ROM a la Mega EverDrive
+archive/               cartucho .cpr original (referencia)
 ```
 
-## Créditos del juego original
+## Créditos
 
-- Code & Engine: Javier García Navarro (@_jgnavarro)
-- Gfx & Game Design: Rafa Castillo (@Azicuetano)
-- Music & Fx: John McKlain (@elmcklain)
+Juego original: Javier García Navarro (@_jgnavarro), código y motor; Rafa Castillo (@Azicuetano), gráficos y diseño; John McKlain (@elmcklain), música y efectos.
+Versión Mega Drive: Kapitostes, 2026.
 
-Licencia: **GPL v3**.
+Licencia: **GPL v3**, como el original.

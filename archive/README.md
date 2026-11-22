@@ -1,11 +1,5 @@
 # Archive
 
-Material que no forma parte del flujo activo de build.
+`downloads/Operation Alexandra_v1.1.cpr`: cartucho original (versión GX4000 / CPC Plus) del juego, solo como referencia.
 
-| Carpeta | Contenido |
-|---------|-----------|
-| `downloads/` | Zips y cartucho `.cpr` originales |
-| `scratch/` | Scripts/PNG/C sueltos de la raíz |
-| `sms-experiments/` | Pruebas SMS antiguas (`0 Port`, `src-legacy`, `.bak`) |
-
-No borrar sin revisar: puede haber referencias en tools viejos.
+El experimento de port a Master System se quitó del repositorio el 22-11-2026; sigue en el historial de git (commit `cb3c1be`, "Estado inicial").

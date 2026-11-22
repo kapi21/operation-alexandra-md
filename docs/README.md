@@ -1,30 +1,17 @@
 # Documentación
 
-## Dirección del proyecto
+- **[../HANDOFF.md](../HANDOFF.md)**: estado técnico del remake de Mega Drive (empezar aquí).
+- **[../ROADMAP.md](../ROADMAP.md)**: qué falta y en qué orden.
 
-- **[../HANDOFF.md](../HANDOFF.md)** — handoff de sesión (empezar aquí)
-- **[ideas-escena-retro.md](ideas-escena-retro.md)** — remake MD preferido; MSX2 = max reuso ASM; SMS pausado
+## Referencia del original (Amstrad CPC)
 
-## Prototipo SMS
+- [arquitectura_cpc.md](arquitectura_cpc.md): cómo está hecho el juego original.
+- [making-of-insights.md](making-of-insights.md), [making-of-extracted.txt](making-of-extracted.txt), [instructions-extracted.txt](instructions-extracted.txt): making-of y manual en texto.
+- [recursos_adicionales.md](recursos_adicionales.md), [CPC_FORMAT.md](CPC_FORMAT.md) (formato del cartucho `.cpr`).
+- [ideas-escena-retro.md](ideas-escena-retro.md): ideas de la escena retro (histórico).
 
-1. **[continuar.md](continuar.md)** — arranque rápido
-2. **[handoff.md](handoff.md)** — handoff técnico
-3. **[task.md](task.md)** — checklist (SMS; desactualizado respecto a la nueva dirección)
+## Capturas
 
-## Referencia CPC / conversión
-
-- [arquitectura_cpc.md](arquitectura_cpc.md)
-- [mapeo_funciones.md](mapeo_funciones.md)
-- [CONVERSION_NOTES.md](CONVERSION_NOTES.md)
-- [CPC_FORMAT.md](CPC_FORMAT.md)
-- [implementation_plan.md](implementation_plan.md)
-- [making-of-insights.md](making-of-insights.md)
-- [recursos_adicionales.md](recursos_adicionales.md)
-
-## Notas sueltas
-
-- [notes/](notes/) — context, gráficos, compile (movidos desde la raíz)
-
-## Previews
-
-- `alexandra_cpc_preview.png`, `compare_cpc_sms.png`, `compare_3way.png`
+- `md_*.png`: pruebas del remake en BlastEm.
+- `original_pantalla_carga.png`: pantalla de carga del original con su paleta real (la genera `tools/export_md_intro.py`).
+- `preview_hud.png`, `preview_bg18_md.png`, `preview_col18.png`, `luz_*.png`, `pantalla33.png`, `tommy_gun_pantalla10.png`, `alexandra_cpc_preview.png`.

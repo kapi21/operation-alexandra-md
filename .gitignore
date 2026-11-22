@@ -1,39 +1,30 @@
-# Build products
-build/obj/
-build/*.ihx
-build/*.lk
-build/*.map
-build/*.noi
-src/*.rel
-src/*.lst
-src/*.asm
-src/*.sym
-src/*.bak
-tools/__pycache__/
+# Python
 **/__pycache__/
 *.pyc
 
-# Local / OS
+# Sistema
 .DS_Store
 Thumbs.db
 *.lnk
 
-# Large vendor caches (keep extracted Emulicious/lib; ignore re-downloads if copied to root)
-Emulicious.zip
-devkitSMS-master.zip
+# Mega Drive: compilados
+ports/md/out/
 
 # Herramientas de terceros (se instalan aparte)
 blastem/
 Emulicious/
 everdrive/*.exe
+everdrive/*.zip
+everdrive/*.rbf
+everdrive/*.md
 
 # Fotos de la consola (pueden mostrar más que el juego)
 /*.jpeg
 /*.jpg
 !/mapa operation alexandra.jpg
 
-# Mega Drive: compilados
-ports/md/out/
-everdrive/*.zip
-everdrive/*.rbf
-everdrive/*.md
+# Restos locales del experimento de Master System (ya fuera del repositorio; quedan en el historial de git)
+bin/
+build/
+archive/scratch/
+archive/downloads/*.zip

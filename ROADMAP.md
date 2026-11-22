@@ -1,33 +1,34 @@
 # ROADMAP - Operation Alexandra (Mega Drive)
 
-Estado a 2026-11-22. El detalle técnico está en `HANDOFF.md`; aquí solo qué falta y en qué orden.
+Revisado el 2026-11-22. El detalle técnico está en [HANDOFF.md](HANDOFF.md).
 
-## Hecho (verificado en BlastEm; lo que lleva * también en consola)
-Mundo de 50 pantallas*, héroe*, disparo*, todos los enemigos* (babosa, ranas, almejas, planta, torretas, disparador, pulpo, bombona), objetos y puertas*, luz (parpadeo/penumbra), nieve, tiles mortales, explosiones, jefe y pantalla final, modo depuración (START, salto entre pantallas), pantalla de título con BEST/LAST SCORE, vuelta al título al morir, sonido FM, SRAM, pausa, cristales de hielo corregidos.
+## Hecho y confirmado en consola
+Pantalla de carga e intro del original · título con BEST/LAST SCORE y "MD VERSION KAPITOSTES 2026" · 50 pantallas con su navegación · héroe, salto, disparo corto/largo en 3 direcciones · todos los enemigos (babosa, ranas, almejas, disparador, planta, torretas, pulpos, bombona) · objetos, puertas y sus cadenas (gasolina, válvula, bombona) · textos del protagonista · luz, nieve y rayo · tiles mortales · jefe y pantalla final · muerte y GAME OVER · pausa como el original · puntuación máxima en SRAM · música y efectos en FM · ritmo de 50 Hz en PAL y NTSC · cambio de pantalla rápido.
 
-## En curso
-- **Sonido**: HECHO y confirmado en consola (música y efectos en FM/PSG, explosiones de gas, sin cortes entre pantallas). Falta música propia del jefe/final, FX_menu_* restantes y afinar timbres de oído.
-- SRAM y pausa: CONFIRMADOS en consola (22-nov). Almeja vertical: velocidad correcta en consola.
-- Bugs corregidos y confirmados en consola (22-nov): destello del jefe en el vblank, START+C ya no activa el modo dios, modo dios se reinicia por partida, G/numero de pantalla se repintan tras texto/pausa.
+## 1. Lo siguiente (pedido por el usuario)
+- **Textos en una tabla por idioma** (paso previo): TEXTO_1..7, título, pausa, final, intro y "MD VERSION...". Hoy están escritos en `main.c`, y los de la intro van dentro de la película (son tiles, no texto).
+- **Menú de opciones** en el título: idioma (inglés, francés, español), modo desarrollador y volumen de la música.
+- **Modo desarrollador**: que el invulnerable (C), el número de pantalla (START + C) y el salto de pantallas (START + dirección) solo funcionen con él activado. Hoy cualquier jugador puede usarlos.
+- **Créditos finales** tras la pantalla final (autores del original + versión MD).
 
-## Revision de codigo (22-nov), pendiente
-- 50/60 Hz: HECHO y confirmado (22-nov): logica a 50 pasos/s tambien en NTSC; temporizadores con los valores del original.
-- Proyecto en git (rama main, commit por cada ROM confirmada en consola).
-- `loadScreen` rapido: HECHO y confirmado (22-nov): 5,5 -> 0,8 fotogramas por pantalla.
-- Limpiar restos (SYS_disableInts en hudPut/restoreStatic/titleText, `hintN`, `sfxUpdate`, comentarios viejos); comprobar NULL de `SPR_addSprite`; textos a tabla por idioma; partir main.c; poner el proyecto en git.
-- Animacion de la planta: PSEQ tiene 26 valores para 30 pasos (comprobar con el ASM).
+## 2. Por decidir
+- **Intro en otros idiomas**: el texto está grabado como imagen. Para traducirla habría que volver a escribirlo encima con la fuente de la intro (que ya tenemos en tiles) en vez de reproducir la película tal cual.
+- **Intro, avanzar página con un botón**: en el original una tecla en el triángulo ► pasa a la página siguiente; aquí un botón salta toda la intro (la música va grabada junto con la imagen).
+- **Música propia del jefe y del final**: el original no la tiene (solo menú, juego e intro); sería un añadido de la versión MD.
+- **Efecto `FX_imp_disp_prota`** (impacto de una bala enemiga contra la del héroe): está en la lista del original pero no lo usamos.
 
-## Pendiente del original
-- Efecto del rayo: HECHO y confirmado en consola (22-nov), pantallas 33-49.
-- Menu de pausa como el original: HECHO y confirmado en consola (22-nov).
-- Pantalla de carga + intro del original: HECHAS (22-nov, sin probar en consola).
-- Probar en consola: tiles mortales y nieve (zona inferior de las pantallas 1/4/5/26 sin animar).
+## 3. Ajustes y comprobaciones pendientes
+- Afinar de oído los timbres FM (`fmPatches` en `main.c`) y el volumen de la música frente a los efectos.
+- Animación de la planta: la tabla tiene 26 valores para 30 pasos (los 4 últimos muestran el fotograma 0); comprobar con `DSPR_PLANTA_ABRE`.
+- Pulpo: comprobar si en el original gira al tocar al héroe y si se voltea según la dirección.
+- Repasar en una partida completa: salidas por todos los bordes de cada pantalla y entradas que caigan dentro de un muro.
 
-## Ideas nuevas (pedidas por el usuario, 2026-11-22)
-- **Modo desarrollador**: agrupar lo de depuración (número de pantalla, salto de pantallas con START + dirección) tras un modo activable desde el menú, no siempre disponible.
-- **Cambio de idioma** de los textos: inglés (actual), francés y español (textos del protagonista TEXTO_1..7, pantalla de título y final).
-- **Menú de opciones** (en el título): idioma, modo desarrollador, volumen/música, etc.
-- **Créditos finales** tras la pantalla final.
+## 4. Limpieza del código (no cambia nada en pantalla)
+- Quitar restos de versiones anteriores: `SYS_disableInts` en `hudPut`/`restoreStatic`/`titleText`/`openDoor` (la HInt ya solo lleva el sonido), `hintN`, `sfxUpdate()` vacío, comentarios desfasados.
+- Comprobar que `SPR_addSprite` no devuelve NULL antes de usar el sprite.
+- Partir `main.c` (unas 1.750 líneas) en sonido, enemigos, HUD/textos, pantallas e intro.
+- Ordenar los modos `TEST_*`: varios los cubriría el modo desarrollador.
+- Herramientas: `build_map.py` aún tiene una función `main()` del experimento SMS (escribe en `src/`); `export_md_collision.py` está obsoleto.
 
-## Mejoras MD opcionales
-- Suavizado afinado (sigma 70 fondo / 60 héroe), parallax, shadow/highlight, música FM.
+## 5. Mejoras MD opcionales
+- Parallax, shadow/highlight, afinar el suavizado de sprites.
