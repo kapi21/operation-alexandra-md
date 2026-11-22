@@ -48,6 +48,10 @@ def run(files, secs=240, keyframes=()):
         return 0xFF
     st['vsync'] = False
     m.set_output_callback(outp); m.set_input_callback(inp)
+    # puntos de control de la intro: #16B8 empieza a escribir un texto, #166F espera con tecla (triangulo), #1774 fundido de salida
+    BPS = {0x16B8: 'escribe', 0x166F: 'espera', 0x1774: 'fundido'}
+    for a in BPS: m.set_breakpoint(a)
+    marks = []
     frames, inks, modes, crtcs, pcs, zones, ays = [], [], [], [], [], [], []
     nfr = int(secs * 50)
     # lineas relativas al inicio del VSYNC (linea 240 de la pantalla): VSYNC 0..7, interrupciones en 2,54,...,262 (2 lineas tras el VSYNC y cada 52);
@@ -57,7 +61,14 @@ def run(files, secs=240, keyframes=()):
         st['frame'] = fr; line = 0; zs = []
         for (l, ev) in EV + [(312, 'end')]:
             if l > line:
-                m.ticks_to_stop = TICKS_LINE * (l - line); m.run(); line = l
+                m.ticks_to_stop = TICKS_LINE * (l - line)
+                while True:
+                    rv = m.run()
+                    if rv & m._BREAKPOINT_HIT:
+                        marks.append((fr, BPS.get(m.pc, hex(m.pc)))); m.step_over_breakpoint()
+                        if m.ticks_to_stop > 0: continue
+                    break
+                line = l
             if ev == 'vs1': st['vsync'] = True
             elif ev == 'vs0': st['vsync'] = False
             elif ev == 'int':
@@ -69,7 +80,7 @@ def run(files, secs=240, keyframes=()):
             print('salta a INIRUSO (fin de la intro) en el fotograma', fr); break
     # zones[f][z][pen]: z = lineas 0-33, 34-85, 86-137, 138-189, 190-199; ay[f] = registros 0-13 del AY al final del fotograma
     return dict(vram=np.array(frames), ink=np.array(inks, np.uint8), mode=np.array(modes, np.uint8), crtc=np.array(crtcs, np.uint8),
-                pc=np.array(pcs), zones=np.array(zones, np.uint8), ay=np.array(ays, np.uint8))
+                pc=np.array(pcs), marks=marks, zones=np.array(zones, np.uint8), ay=np.array(ays, np.uint8))
 
 
 def main():

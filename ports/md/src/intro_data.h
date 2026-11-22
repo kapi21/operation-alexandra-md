@@ -15,5 +15,8 @@ extern const u16 in_fev[IN_FRAMES + 1]; // primer cambio de cada fotograma en in
 extern const u16 in_ev[];               // pares (celda 0..999, tile)
 extern const u16 in_palf[IN_NPALS];     // fotograma de cada cambio de paleta
 extern const u16 in_pals[IN_NPALS][17];
-extern const SongDef song_intro;
+#define IN_NPAGES 8
+extern const u16 in_pages[IN_NPAGES][3];  // por pagina: fotograma en que empieza a escribir, en que espera (triangulo) y en que funde
+extern const u8 in_click[];              // chasquidos del dialogo: 3 bytes por fotograma (canal FM 1: freq u16, TL | 0x80 = re-disparo)
+extern const SongDef song_intro;         // musica de la intro (canales B y C del AY)
 #endif

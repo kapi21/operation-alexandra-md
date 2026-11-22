@@ -4,8 +4,9 @@
 #include "world_data.h"
 #include "light_data.h"
 #include "title_data.h"
-#include "sound_data.h"
-#include "intro_data.h"
+#include "sound.h"
+#include "intro.h"
+#include "game.h"
 
 // Hitbox del heroe dentro del sprite de 24x24 (margen lateral como el original)
 #define HB_L      4
@@ -143,7 +144,6 @@ static bool hitEnemy(Enemy* e, s16 px, s16 py)
     return e->alive && px >= e->x - 2 && px <= e->x + e->w + 1 && py >= e->y - 2 && py <= e->y + e->h + 1;
 }
 
-static void fxPlay(u8 id);
 static void killEnemy(Enemy* e)
 {
     e->alive = FALSE;
@@ -154,7 +154,7 @@ static void killEnemy(Enemy* e)
     if (big) shakeT = 12;
     fxPlay(big ? 4 : 3);                                              // FX_exp_grande / FX_exp_pequena
     e->ex = SPR_addSprite(big ? &explo2 : &explo, e->x, e->y, TILE_ATTR(sprPal, TRUE, FALSE, FALSE));
-    e->exT = 28;           // 7 pasos (frames 0,0,1,2,3,4,5) x 4 ticks
+    e->exT = e->ex ? 28 : 0;          // 7 pasos (frames 0,0,1,2,3,4,5) x 4 ticks; sin sprite libre no hay explosion
 }
 static const u8 EXSEQ[7] = { 0, 0, 1, 2, 3, 4, 5 };
 
@@ -174,9 +174,7 @@ static const u8 BARRA_VIDA[HP_MAX] = { 0, 0, 0, 1, 1, 1, 1, 2, 2, 2 };   // Barr
 
 static void hudPut(u16 tile, u16 x, u16 y)
 {
-    SYS_disableInts();      // la HInt de la paleta toca el VDP: proteger el acceso
     VDP_setTileMapXY(BG_A, TILE_ATTR_FULL(PAL3, FALSE, FALSE, FALSE, HUD_TILE_BASE + tile), x, y);
-    SYS_enableInts();
 }
 
 static void hudInit(void)
@@ -208,151 +206,10 @@ static void hudUpdate(u8 hp)
         hudPut(ic ? ic[k] : hud_map[(1 + k / 2) * HUD_COLS + 36 + (k & 1)], 36 + (k & 1), 2 + k / 2);
 }
 
-// ---------------- sonido (PSG) ----------------
-// Reproductor Arkos del original ejecutado en Python (tools/arkos.py) y convertido a PSG (tools/export_md_sound.py):
-// musica y efectos son flujos de registros prerenderizados a 50 Hz; la HInt los reproduce a 50 Hz reales en PAL y en NTSC.
-// Un efecto ocupa el canal de tono que tenia en el original (silencia a la musica en ese canal) y, si usa ruido, el canal de ruido.
-enum { FX_DISPARO_PROTA, FX_SALTO, FX_ATERRIZAJE, FX_EXP_PEQUENA, FX_EXP_GRANDE, FX_DISP_ARTEFACTO, FX_DISP_BIOLOGICO, FX_IMP_ART_CERRADO,
-       FX_IMP_ART_ABIERTO, FX_IMP_BIOLOGICO, FX_IMP_DISP_PROTA, FX_IMP_ENEM_PROTA, FX_ABRE_PUERTA, FX_COGER_OBJETO, FX_USAR_OBJETO,
-       FX_MENU_ESC, FX_MENU_OPCION, FX_TEXTO, FX_PRESS_FIRE, FX_DISPARO_PROTA_L, FX_EXP_HEROE };
-static const SongDef* sSong = NULL;
-static u16 sPos = 0;
-static const SongDef* sSongReq = NULL;          // cancion pedida: la carga soundTick (el YM solo se toca desde la HInt)
-static volatile bool sSongStop = FALSE, sFxStop = FALSE;
-static bool mKeyed[3] = { FALSE, FALSE, FALSE };
-static u16 mFr[3] = { 0xFFFF, 0xFFFF, 0xFFFF };
-static u8 mTl[3] = { 0xFF, 0xFF, 0xFF };
-
-// Efectos en FM (YM2612): canales 4 y 5 del chip (0 y 1 aqui), asi no cortan a la musica del PSG. Cada efecto lleva su frecuencia y nivel por
-// fotograma (4 bytes: freq u16 = bloque<<11 | F-number, TL, ruido PSG). Todas las escrituras al YM se hacen en soundTick (HInt): fxPlay solo encola.
-typedef struct { u8 fbAlg; u8 op[4][6]; } FmPatch;      // por operador: DT|MUL, TL, RS|AR, AM|D1R, D2R, SL|RR
-static const FmPatch fmPatches[6] = {
-    // 0 "lead": algoritmo 4 (dos pares modulador->portadora), portadoras a 1x y 2x
-    { (3 << 3) | 4, { { 0x01, 34, 31, 0, 0, 0x0F }, { 0x01, 0, 31, 0, 0, 0x0F }, { 0x02, 40, 31, 0, 0, 0x0F }, { 0x02, 10, 31, 0, 0, 0x0F } } },
-    // 1 grave metalico (explosiones, aterrizaje, puerta): mas realimentacion y modulacion
-    { (7 << 3) | 4, { { 0x01, 18, 31, 0, 0, 0x0F }, { 0x01, 0, 31, 0, 0, 0x0F }, { 0x03, 22, 31, 0, 0, 0x0F }, { 0x01, 6, 31, 0, 0, 0x0F } } },
-    // 2 campana (coger/usar objeto): moduladores inarmonicos
-    { (0 << 3) | 4, { { 0x07, 38, 31, 0, 0, 0x0F }, { 0x01, 0, 31, 0, 0, 0x0F }, { 0x05, 44, 31, 0, 0, 0x0F }, { 0x02, 8, 31, 0, 0, 0x0F } } },
-    // 3 bajo (musica): la modulacion decae tras cada nota (pulso con cuerpo)
-    { (5 << 3) | 4, { { 0x01, 26, 31, 10, 0, 0x58 }, { 0x01, 0, 31, 0, 0, 0x0F }, { 0x01, 30, 31, 8, 0, 0x58 }, { 0x01, 8, 31, 0, 0, 0x0F } } },
-    // 4 lead (musica): brillante, portadoras a 1x y 2x con modulacion que decae
-    { (4 << 3) | 4, { { 0x01, 30, 31, 6, 0, 0x48 }, { 0x01, 0, 31, 0, 0, 0x0F }, { 0x02, 36, 31, 6, 0, 0x48 }, { 0x02, 12, 31, 0, 0, 0x0F } } },
-    // 5 pad/arpegio (musica): casi sinusoidal, con un par desafinado para dar cuerpo
-    { (2 << 3) | 4, { { 0x01, 46, 31, 0, 0, 0x0F }, { 0x01, 0, 31, 0, 0, 0x0F }, { 0x31, 50, 31, 0, 0, 0x0F }, { 0x31, 6, 31, 0, 0, 0x0F } } },
-};
-static const u8 fxPatch[NUM_FX] = { 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 0, 0, 0, 0, 0, 1 };
-static const FxDef* fmFx[2] = { NULL, NULL };
-static u16 fmPos[2] = { 0, 0 };
-static bool fmKeyOn[2] = { FALSE, FALSE };
-static u8 fmPat[2] = { 0, 0 };
-static volatile u8 fmQ[4];
-static volatile u8 fmQh = 0, fmQt = 0;
-
-static void fxPlay(u8 id) { u8 h = fmQh; if (((h + 1) & 3) != fmQt) { fmQ[h] = id; fmQh = (h + 1) & 3; } }
-static void songPlay(const SongDef* sg) { sSongStop = FALSE; sSongReq = sg; }
-
-// OJO: el 68000 solo puede escribir en el YM2612 (zona del Z80) si tiene el bus del Z80; YM2612_writeReg no lo pide (en emuladores funciona sin pedirlo, en consola no)
-static void fmInit(void)
-{
-    u16 bus = Z80_getAndRequestBus(TRUE);
-    YM2612_writeReg(0, 0x22, 0);        // LFO fuera
-    YM2612_writeReg(0, 0x27, 0);        // canal 3 en modo normal
-    YM2612_writeReg(0, 0x2B, 0);        // sin DAC
-    YM2612_writeReg(0, 0x28, 0x04); YM2612_writeReg(0, 0x28, 0x05);
-    if (!bus) Z80_releaseBus();
-}
-static void fmLoadP(u8 part, u8 c, u8 pat)
-{
-    static const u8 OFF[4] = { 0, 8, 4, 12 };        // operadores 1,2,3,4 en el orden de registros del YM2612
-    const FmPatch* p = &fmPatches[pat];
-    for (u8 o = 0; o < 4; o++)
-    {
-        u8 r = OFF[o] + c;
-        YM2612_writeReg(part, 0x30 + r, p->op[o][0]); YM2612_writeReg(part, 0x40 + r, p->op[o][1]);
-        YM2612_writeReg(part, 0x50 + r, p->op[o][2]); YM2612_writeReg(part, 0x60 + r, p->op[o][3]);
-        YM2612_writeReg(part, 0x70 + r, p->op[o][4]); YM2612_writeReg(part, 0x80 + r, p->op[o][5]);
-        YM2612_writeReg(part, 0x90 + r, 0);
-    }
-    YM2612_writeReg(part, 0xB0 + c, p->fbAlg);
-    YM2612_writeReg(part, 0xB4 + c, 0xC0);              // salida izquierda y derecha
-}
-static void fmLoad(u8 c, u8 pat) { fmLoadP(1, c, pat); }          // efectos: canales FM 4 y 5
-static void soundTick(void)          // un paso de 50 Hz (lo llama la HInt con un acumulador: 4,8 HInt por paso en NTSC, 4 en PAL)
-{
-    u16 bus = Z80_getAndRequestBus(TRUE);
-    if (sFxStop) { sFxStop = FALSE; for (u8 c = 0; c < 2; c++) { if (fmFx[c]) YM2612_writeReg(0, 0x28, 0x04 + c); fmFx[c] = NULL; } }
-    // --- efectos nuevos ---
-    while (fmQt != fmQh)
-    {
-        u8 id = fmQ[fmQt]; fmQt = (fmQt + 1) & 3;
-        u8 c = !fmFx[0] ? 0 : !fmFx[1] ? 1 : (fmPos[0] >= fmPos[1] ? 0 : 1);        // canal libre o el que lleva mas tiempo sonando
-        YM2612_writeReg(0, 0x28, 0x04 + c);
-        fmLoad(c, fxPatch[id]);
-        fmFx[c] = &fxs[id]; fmPos[c] = 0; fmPat[c] = fxPatch[id];
-        fmKeyOn[c] = FALSE;
-    }
-    // --- musica (FM canales 1-3 + ruido PSG) ---
-    if (sSongStop) { sSongStop = FALSE; sSong = NULL; for (u8 c = 0; c < 3; c++) { YM2612_writeReg(0, 0x28, c); mKeyed[c] = FALSE; } }
-    if (sSongReq)
-    {
-        sSong = sSongReq; sSongReq = NULL; sPos = 0;
-        for (u8 c = 0; c < 3; c++) { YM2612_writeReg(0, 0x28, c); fmLoadP(0, c, sSong->patch[c]); mKeyed[c] = FALSE; mFr[c] = 0xFFFF; mTl[c] = 0xFF; }
-    }
-    const u8* m = NULL;
-    if (sSong) { m = sSong->data + (u32)sPos * 10; if (++sPos >= sSong->frames) sPos = sSong->loopTo; }
-    u8 nz = 0xF0;
-    if (m)
-        for (u8 c = 0; c < 3; c++)
-        {
-            const u8* f = m + c * 3;
-            u16 fr = f[0] | (f[1] << 8); u8 tl = f[2] & 0x7F; bool retrig = (f[2] & 0x80) != 0;
-            const FmPatch* p = &fmPatches[sSong->patch[c]];
-            if (tl == 127)
-            {
-                if (mKeyed[c]) { YM2612_writeReg(0, 0x28, c); mKeyed[c] = FALSE; }
-                continue;
-            }
-            if (fr != mFr[c]) { YM2612_writeReg(0, 0xA4 + c, fr >> 8); YM2612_writeReg(0, 0xA0 + c, fr & 255); mFr[c] = fr; }
-            if (tl != mTl[c])
-            {
-                u16 t2 = p->op[1][1] + tl, t4 = p->op[3][1] + tl;
-                YM2612_writeReg(0, 0x40 + 8 + c, t2 > 127 ? 127 : t2); YM2612_writeReg(0, 0x40 + 12 + c, t4 > 127 ? 127 : t4); mTl[c] = tl;
-            }
-            if (!mKeyed[c] || retrig)
-            {
-                if (mKeyed[c]) YM2612_writeReg(0, 0x28, c);
-                YM2612_writeReg(0, 0x28, 0xF0 | c); mKeyed[c] = TRUE;
-            }
-        }
-    if (m) nz = m[9];
-    // --- efectos (FM + ruido PSG) ---
-    for (u8 c = 0; c < 2; c++)
-    {
-        if (!fmFx[c]) continue;
-        const u8* f = fmFx[c]->data + (u32)fmPos[c] * 4;
-        u16 fr = f[0] | (f[1] << 8); u8 tl = f[2];
-        const FmPatch* p = &fmPatches[fmPat[c]];
-        YM2612_writeReg(1, 0xA4 + c, fr >> 8); YM2612_writeReg(1, 0xA0 + c, fr & 255);
-        u16 t2 = p->op[1][1] + tl, t4 = p->op[3][1] + tl;
-        YM2612_writeReg(1, 0x40 + 8 + c, t2 > 127 ? 127 : t2); YM2612_writeReg(1, 0x40 + 12 + c, t4 > 127 ? 127 : t4);
-        if (!fmKeyOn[c]) { YM2612_writeReg(0, 0x28, 0xF4 + c); fmKeyOn[c] = TRUE; }
-        if ((f[3] >> 4) != 0xF) nz = f[3];
-        if (++fmPos[c] >= fmFx[c]->frames) { YM2612_writeReg(0, 0x28, 0x04 + c); fmFx[c] = NULL; }
-    }
-    if (!bus) Z80_releaseBus();
-    PSG_setNoise((nz & 4) ? PSG_NOISE_TYPE_WHITE : PSG_NOISE_TYPE_PERIODIC, nz & 3); PSG_setEnvelope(3, nz >> 4);
-}
-static void soundStop(void)          // solo marca: el YM lo toca unicamente soundTick (HInt), para no mezclar accesos
-{
-    sSongReq = NULL; sSongStop = TRUE; sFxStop = TRUE;
-    fmQh = fmQt = 0;
-    PSG_reset();
-}
 // nombres antiguos (se usan en muchos sitios): ahora disparan los efectos del original
 static void sfxBoom(void) { fxPlay(FX_EXP_GRANDE); }
 static void sfxShot(void) { fxPlay(longShot ? FX_DISPARO_PROTA_L : FX_DISPARO_PROTA); }
 static void sfxPick(void) { fxPlay(FX_COGER_OBJETO); }
-static void sfxUpdate(void) { }                          // el reproductor avanza en frameEnd()
 
 // ---------------- pantallas ----------------
 static void clearActors(void)
@@ -380,8 +237,9 @@ static EBullet* ebNew(s16 sx, s16 sy)
     {
         EBullet* eb = &ebullets[j];
         if (eb->on) continue;
-        eb->on = TRUE; eb->kind = 0; eb->pi = 0; eb->sgn = 1; eb->x = sx; eb->y = sy; eb->fx = (s32)sx << 8; eb->fy = (s32)sy << 8; eb->vx = eb->vy = 0;
         eb->spr = SPR_addSprite(&bala, sx, sy, TILE_ATTR(sprPal, TRUE, FALSE, FALSE));
+        if (!eb->spr) return NULL;                                  // sin sprites libres: no dispara
+        eb->on = TRUE; eb->kind = 0; eb->pi = 0; eb->sgn = 1; eb->x = sx; eb->y = sy; eb->fx = (s32)sx << 8; eb->fy = (s32)sy << 8; eb->vx = eb->vy = 0;
         SPR_setAutoAnimation(eb->spr, FALSE); SPR_setFrame(eb->spr, 5);
         return eb;
     }
@@ -418,7 +276,7 @@ static void restoreStatic(const StaticDef* st)          // vuelve a pintar el fo
         for (u8 c = 0; c < st->w; c++)
         {
             u16 e = cur->rest[st->rest + r * st->w + c];
-            { SYS_disableInts(); VDP_setTileMapXY(BG_B, (e & 0xE000) | (BG_TILE_BASE + (e & 0x1FFF)), st->col + c, st->row + r); SYS_enableInts(); }
+            VDP_setTileMapXY(BG_B, (e & 0xE000) | (BG_TILE_BASE + (e & 0x1FFF)), st->col + c, st->row + r);
         }
 }
 
@@ -431,32 +289,11 @@ static u8 lightMode = 0;        // 0 sin efecto, 1 parpadeo, 2 penumbra, 3 recup
 static u8 lightPhase = 1;       // 1 espera, 2 parpadeando
 static u16 lightT = 0;
 
-// El retrato del heroe del HUD es un sprite (PAL2) y no debe parpadear: la paleta de sprites se oscurece solo por debajo
-// del HUD, con una interrupcion de linea (HInt) en la linea 40; en el vblank se restaura la paleta normal.
 // Pantallas con efecto de luz (18-21 parpadeo, 27-29 penumbra): el fondo usa SOLO la paleta 0 (export_md_world.py), la paleta 1 es la del heroe y los sprites del juego
-// van en ella; asi se oscurecen todos a la vez en el vblank (sin HInt) y el retrato del HUD (paleta 2) no parpadea.
+// van en ella; asi se oscurecen todos a la vez en el vblank y el retrato del HUD (paleta 2) no parpadea.
 #define IS_LIGHT_SCREEN(n) (((n) >= 18 && (n) <= 21) || ((n) >= 27 && (n) <= 29))
 static volatile bool palPending = FALSE, palDark = FALSE, palFlash = FALSE;
 static u16 flashPal[2][16];         // paleta clara del destello del jefe (se escribe en el vblank, como la luz)
-static volatile u8 hintN = 0;
-#define HUD_LINES 48        // la HInt cae justo bajo el HUD (la zona de juego empieza en la linea 48): asi la escritura de paleta no ensucia el marco del HUD
-
-static volatile u16 sHintAcc = 0;
-static u16 sHintRate = 240;      // HInt por segundo: 4 por fotograma (224 / 48) x 60 (NTSC) o 50 (PAL)
-
-HINTERRUPT_CALLBACK hintCb(void)
-{
-    sHintAcc += 50;                                   // el sonido avanza a 50 Hz: una de cada 4,8 (4 en PAL) HInt
-    if (sHintAcc >= sHintRate) { sHintAcc -= sHintRate; soundTick(); }
-    hintN = (hintN >= 4) ? 0 : hintN + 1;                                  // 5 interrupciones por fotograma (cada 40 lineas)
-}
-
-// Inicio del vblank (exacto, en la VInt): reinicia la cuenta de HInt y restaura la paleta de sprites que oscurecio la HInt. Antes se hacia en frameEnd(),
-// que corre tarde si el fotograma se alarga y desajustaba en que linea escribia la HInt (puntos de basura sobre el HUD).
-static void vintCb(void)
-{
-    hintN = 0;
-}
 
 // nieve (pantallas 1,4,5,26 / 2,3,6,17): el original cambia las tintas del cielo cada 2 fotogramas (PALETA0..7); aqui se
 // recorre snowPal[8] en la paleta 1, que solo usan los tiles de nieve de esas pantallas
@@ -470,7 +307,7 @@ static u8 beamT = 0;
 static bool ntsc = FALSE;
 static u8 ntscN = 0;
 
-static void frameEnd(void)
+void frameEnd(void)
 {
     SYS_doVBlankProcess();
     if (ntsc && ++ntscN >= 5) { ntscN = 0; SYS_doVBlankProcess(); }
@@ -494,7 +331,7 @@ static void frameEnd(void)
     {
         snowT = 0; snowStep = (snowStep + 1) & 7;
         normPal[1] = snowPal[snowStep];
-        SYS_disableInts(); PAL_setPalette(PAL1, snowPal[snowStep], CPU); SYS_enableInts();
+        PAL_setPalette(PAL1, snowPal[snowStep], CPU);
     }
 }
 
@@ -578,11 +415,12 @@ static void spawnEnemy(u8 i)
         else if (e->type == EN_PLANTA) { e->hp = 3; e->cd = rndRange(0, 75) + d->cad; }
         else if (e->type == EN_TORRETA) { e->hp = (d->type == 10) ? 1 : 5; e->cd = rndRange(0, 50) + d->cad; }
         e->spr = SPR_addSprite(e->type == EN_RANA ? &rana : enDef(e->type, FALSE), e->x, e->y, TILE_ATTR(sprPal, TRUE, FALSE, FALSE));
+        if (!e->spr) { e->alive = FALSE; return; }
         SPR_setAutoAnimation(e->spr, FALSE);
         if (e->type == EN_PULPO)
         {
             e->ft = SPR_addSprite(&pulpo_aba, e->x, e->y + 16, TILE_ATTR(sprPal, TRUE, FALSE, FALSE));
-            SPR_setAutoAnimation(e->ft, FALSE);
+            if (e->ft) SPR_setAutoAnimation(e->ft, FALSE);
         }
         enFrame(e, (e->type == EN_ALMEJA || e->type == EN_ALMEJA_D) ? 3 : 0);
 }
@@ -676,7 +514,7 @@ static void openDoor(const StaticDef* d)
             for (u8 c = 0; c < d->w; c++)
             {
                 u16 e = (r < d->h - k) ? cur->map[(d->row + r + k) * 40 + d->col + c] : cur->rest[d->rest + r * d->w + c];
-                { SYS_disableInts(); VDP_setTileMapXY(BG_B, (e & 0xE000) | (BG_TILE_BASE + (e & 0x1FFF)), d->col + c, d->row + r); SYS_enableInts(); }
+                VDP_setTileMapXY(BG_B, (e & 0xE000) | (BG_TILE_BASE + (e & 0x1FFF)), d->col + c, d->row + r);
             }
         waitFrames(8);
     }
@@ -707,7 +545,7 @@ static void bossStart(void)                // activa_enemigos_boss: las 4 torret
     for (u8 i = 0; i < cur->nEn && i < MAX_ENEMIES; i++)
     {
         spawnEnemy(i); sfxBoom();
-        for (u8 f = 0; f < 40; f++) { sfxUpdate(); SPR_update(); frameEnd(); }
+        for (u8 f = 0; f < 40; f++) { SPR_update(); frameEnd(); }
     }
 }
 
@@ -725,7 +563,7 @@ static void endScreen(void)                // pantalla 50 + textos finales, sin 
 {
     SPR_setVisibility(gHeroSpr, HIDDEN); SPR_setVisibility(gPortrait, HIDDEN);
     loadScreen(50);
-    SYS_disableInts(); VDP_clearPlane(BG_A, TRUE); SYS_enableInts();        // fuera el HUD (el logo queda libre)
+    VDP_clearPlane(BG_A, TRUE);        // fuera el HUD (el logo queda libre)
     endText("YOU HAVE MANAGED TO PUT AN END", 5, 13);
     endText("TO A TERRIBLE THREAT", 10, 14);
     endText("BY GIVING YOUR OWN LIFE", 8, 15);
@@ -781,7 +619,7 @@ static void bossEnding(Sprite* heroSpr, u8 hp)    // ending (H Boss.asm)
                     }
                     SPR_setFrame(ex[k], EXSEQ[step]);
                 }
-            sfxUpdate(); SPR_update(); frameEnd();
+            SPR_update(); frameEnd();
         }
     }
     VDP_setHorizontalScroll(BG_B, 0);
@@ -893,16 +731,14 @@ static void resetGame(void)
 // ---------------- pantalla de titulo (original: PANTALLA_MENU, Ppal.asm inicio_menu + Pinta_texto_Menu) ----------------
 // Pantalla 0 (logo, sin HUD) con textos de colores en el plano A (fuentes de title_data en PAL2: 0 verde, 1 morado, 2 rojo1, 3 rojo2).
 #define TITLE_TILE_BASE (BG_TILE_BASE + 160)
-static u16 titleBase = TITLE_TILE_BASE;      // la pantalla de carga carga la fuente en otro sitio
-static void titleText(const char* t, u8 col, u8 row, u8 color)
+u16 titleBase = TITLE_TILE_BASE;      // la pantalla de carga carga la fuente en otro sitio
+void titleText(const char* t, u8 col, u8 row, u8 color)
 {
     for (u8 i = 0; t[i]; i++)
     {
         char c = t[i]; u8 k;
         if (c == ' ') k = 0; else if (c >= 'A' && c <= 'Z') k = 1 + c - 'A'; else if (c >= '0' && c <= '9') k = 27 + c - '0'; else if (c == ':') k = 37; else continue;
-        SYS_disableInts();
         VDP_setTileMapXY(BG_A, TILE_ATTR_FULL(PAL2, FALSE, FALSE, FALSE, titleBase + title_font[color][k]), col + i, row);
-        SYS_enableInts();
     }
 }
 static void titleNumber(u32 v, u8 col, u8 row, u8 color)      // 4 digitos + "00" fijos (puntuacion en unidades de 100)
@@ -922,13 +758,11 @@ static void titleScreen(void)
     SPR_reset(); gHeroSpr = NULL; gPortrait = NULL;
     soundStop(); songPlay(&song_menu);
     loadScreen(0);
-    SYS_disableInts();
     VDP_clearPlane(BG_A, TRUE);
     PAL_setPalette(PAL2, title_pal, CPU);
     titleBase = TITLE_TILE_BASE;
     VDP_loadTileData((const u32*) title_tiles, TITLE_TILE_BASE, TITLE_NTILES, CPU);
     VDP_setHorizontalScroll(BG_B, 0);
-    SYS_enableInts();
     titleText("BEST SCORE:", 11, 7, 0);  titleNumber(hiScore, 23, 7, 0);
     titleText("LAST SCORE:", 11, 8, 2);  titleNumber(score, 23, 8, 2);
     titlePress(TRUE);
@@ -956,110 +790,19 @@ static void titleScreen(void)
     fxPlay(FX_PRESS_FIRE);
     for (u8 k = 0; k < 25; k++)                                 // ~3 s de parpadeo rapido antes de empezar
     {
-        for (u8 f = 0; f < 6; f++) { sfxUpdate(); frameEnd(); }
+        for (u8 f = 0; f < 6; f++) { frameEnd(); }
         on = !on; titlePress(on);
     }
-    SYS_disableInts(); VDP_clearPlane(BG_A, TRUE); SYS_enableInts();
-}
-
-// ---------------- pantalla de carga e intro del original (disco: LOADERSP.SCR y DISC.BIN; tools/export_md_intro.py) ----------------
-// La pantalla del CPC (40x25 celdas) va en las filas 1..25 del plano B con desplazamiento vertical de 4 px (centrada); el resto del plano es
-// un tile liso con el color del borde (PAL1[1]). Indice de color = tinta del CPC; la tinta 0 sale del color de fondo (PAL0[0]).
-#define CPC_BASE    TILE_USER_INDEX
-static bool anyPress(u16* prev)               // flanco de A/B/C/START
-{
-    u16 j = JOY_readJoypad(JOY_1), e = j & ~*prev; *prev = j;
-    return (e & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START)) != 0;
-}
-// La tinta 0 es transparente en los tiles (indice 0): debajo, en el plano A, la zona de la pantalla CPC es un tile liso con PAL1[2] = color de la
-// tinta 0, y el plano B (la imagen) va con prioridad encima. Fuera de esa zona (y en el overscan) se ve el color de fondo = PAL1[1] = borde.
-static void cpcPlane(u16 ntiles)
-{
-    static const u32 solid[8] = { 0x22222222, 0x22222222, 0x22222222, 0x22222222, 0x22222222, 0x22222222, 0x22222222, 0x22222222 };
-    VDP_loadTileData(solid, CPC_BASE + ntiles, 1, CPU);
-    VDP_clearPlane(BG_A, TRUE); VDP_clearPlane(BG_B, TRUE);
-    for (u8 r = 1; r <= 25; r++)
-        for (u8 c = 0; c < 40; c++)
-        {
-            VDP_setTileMapXY(BG_A, TILE_ATTR_FULL(PAL1, FALSE, FALSE, FALSE, CPC_BASE + ntiles), c, r);
-            VDP_setTileMapXY(BG_B, TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, CPC_BASE), c, r);
-        }
-    VDP_setVerticalScroll(BG_B, -4); VDP_setVerticalScroll(BG_A, -4);
-    VDP_setBackgroundColor(16 + 1);
-}
-static void cpcPal(const u16* p17)            // 16 tintas + borde (en el vblank: justo tras frameEnd)
-{
-    PAL_setColors(0, p17, 16, CPU);
-    PAL_setColor(16 + 1, p17[16]); PAL_setColor(16 + 2, p17[0]);
-}
-static void cpcBlack(void) { static const u16 z[17] = { 0 }; cpcPal(z); }
-
-static bool loaderScreen(void)                 // TRUE si se pulso un boton (salta tambien la intro)
-{
-    VDP_setEnable(FALSE);
-    cpcBlack();
-    VDP_loadTileData((const u32*) ld_tiles, CPC_BASE, LD_NTILES, DMA);
-    cpcPlane(LD_NTILES);
-    VDP_setTileMapDataRectEx(BG_B, ld_map, TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, CPC_BASE), 0, 1, 40, 25, 40, CPU);
-    titleBase = CPC_BASE + LD_NTILES + 1;
-    VDP_loadTileData((const u32*) title_tiles, titleBase, TITLE_NTILES, CPU);
-    PAL_setPalette(PAL2, title_pal, CPU);
-    titleText("MD VERSION KAPITOSTES 2026", 7, 26, 3);         // bajo la imagen, en el borde (fila 26 = lineas 212-219)
-    cpcPal(ld_pal);
-    VDP_setEnable(TRUE);
-    u16 prev = 0xFFFF;
-    for (u16 f = 0; f < 250; f++)              // ~5 s (el original la muestra mientras carga el juego)
-    {
-        frameEnd();
-        if (anyPress(&prev)) return TRUE;
-    }
-    return FALSE;
-}
-
-static void introPlay(void)                   // pelicula grabada de la intro: cambios de celdas y de paleta por fotograma + su musica
-{
-    frameEnd(); cpcBlack();
-    VDP_setEnable(FALSE);
-    VDP_loadTileData((const u32*) in_tiles, CPC_BASE, IN_NTILES, DMA);
-    cpcPlane(IN_NTILES);
-    VDP_setEnable(TRUE);
-    songPlay(&song_intro);
-    u16 prev = 0xFFFF, p = 0;
-    for (u16 f = 0; f < IN_FRAMES; f++)
-    {
-        frameEnd();
-        if (p < IN_NPALS && in_palf[p] == f) cpcPal(in_pals[p++]);
-        for (u16 k = in_fev[f]; k < in_fev[f + 1]; k++)
-        {
-            u16 cell = in_ev[2 * k];
-            VDP_setTileMapXY(BG_B, TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, CPC_BASE + in_ev[2 * k + 1]), cell % 40, 1 + cell / 40);
-        }
-        if (anyPress(&prev)) break;
-    }
-    soundStop();
-}
-
-static void cpcEnd(void)                      // deja el VDP como lo espera el juego
-{
-    frameEnd(); cpcBlack();
-    VDP_clearPlane(BG_A, TRUE); VDP_clearPlane(BG_B, TRUE);
-    VDP_setVerticalScroll(BG_B, 0); VDP_setVerticalScroll(BG_A, 0);
-    VDP_setBackgroundColor(0);
+    VDP_clearPlane(BG_A, TRUE);
 }
 
 int main(bool hardReset)
 {
     VDP_setScreenWidth320();
-    VDP_setHIntCounter(HUD_LINES - 1);
-    SYS_setHIntCallback(hintCb);
-    SYS_setVBlankCallback(vintCb);
-    fmInit();
+    soundInit();
     hiLoad();
-    VDP_setHInterrupt(TRUE);
-    sHintRate = IS_PAL_SYSTEM ? 200 : 240;
     ntsc = !IS_PAL_SYSTEM;
     SPR_init();
-    PSG_reset();
 
 #if (!defined(TEST_SCREEN) && !defined(TEST_INPUT) && !defined(TEST_DIE) && !defined(TEST_DBG) && !defined(TEST_LONGSHOT) && !defined(TEST_TITLE) && !defined(TEST_LOADTIME)) || defined(TEST_INTRO)
     // al encender: pantalla de carga e intro del original (un boton en la pantalla de carga salta las dos; en la intro, la intro)
@@ -1305,6 +1048,7 @@ int main(bool hardReset)
                 else                   { bx = flip ? x - 4 : x + 20; by = y + 8; }
                 b->st = 1; b->vx = bvx; b->vy = bvy; b->x = bx; b->y = by; b->t = 0;
                 b->spr = SPR_addSprite(&bala, b->x, b->y, TILE_ATTR(sprPal, TRUE, FALSE, bvx < 0));
+                if (!b->spr) { b->st = 0; break; }                         // sin sprites libres: no sale la bala
                 SPR_setAutoAnimation(b->spr, FALSE); SPR_setFrame(b->spr, 0);
                 flashT = 8;
                 fireCd = FIRE_INTERVAL;
@@ -1421,6 +1165,7 @@ int main(bool hardReset)
         // --- enemigos (patrulla) y contacto con el heroe ---
         if (invuln) invuln--;
         bool hurt = deadTouch;
+        s8 shotDir = 0;                      // direccion en x de la bala enemiga que le ha dado (0 = no ha sido una bala)
         for (u8 k = 0; k < MAX_ENEMIES; k++)
         {
             Enemy* e = &enemies[k];
@@ -1458,7 +1203,9 @@ int main(bool hardReset)
                         {
                             s16 nx = e->x + e->dir;
                             s16 edge = (e->dir > 0) ? nx + e->w : nx - 1;
-                            if (nx < e->min || nx > e->max || (e->type <= EN_RANA && solidCol(edge, e->y, e->y + e->h - 1))) e->dir = -e->dir;
+                            // el pulpo cambia de sentido si el paso siguiente choca con el heroe (colision_SPRITE0 en Update_Pulpo_Px)
+                            bool heroHit = e->type == EN_PULPO && !dead && nx + e->w - 1 >= x + HB_L && nx <= x + HB_R && e->y + e->h > y && e->y < y + HB_H;
+                            if (nx < e->min || nx > e->max || heroHit || (e->type <= EN_RANA && solidCol(edge, e->y, e->y + e->h - 1))) e->dir = -e->dir;
                             else e->x = nx;
                         }
                     }
@@ -1551,7 +1298,7 @@ int main(bool hardReset)
                 }
                 else if (e->type == EN_PLANTA)
                 {
-                    static const u8 PSEQ[30] = { 0,1,2,3,3, 2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2, 3,3,2,1,0 };      // DSPR_PLANTA_ABRE (30 pasos)
+                    static const u8 PSEQ[30] = { 0,1,2,3,3, 2,2,2,2,2,2,2,2,2,2, 2,2,2,2,2,2,2,2,2,2, 3,3,2,1,0 };      // DSPR_PLANTA_ABRE de H Data.asm: 5 + 20 + 5 pasos
                     if ((tick & 1) == 0)
                     {
                         if (e->ph == 0)
@@ -1660,7 +1407,7 @@ int main(bool hardReset)
                 eb->fx += eb->vx; eb->fy += eb->vy; eb->x = eb->fx >> 8; eb->y = eb->fy >> 8;
                 gone = eb->x < -8 || eb->x > 320 || eb->y + 4 < PLAY_TOP || eb->y > PLAY_BOTTOM || solidAt(eb->x + 4, eb->y + 4);
             }
-            if (!gone && !invuln && !dead && eb->x + 4 >= x + HB_L && eb->x + 4 <= x + HB_R && eb->y + 4 >= y + (crouch ? 8 : 0) && eb->y + 4 <= y + HB_H) { hurt = TRUE; gone = TRUE; }
+            if (!gone && !invuln && !dead && eb->x + 4 >= x + HB_L && eb->x + 4 <= x + HB_R && eb->y + 4 >= y + (crouch ? 8 : 0) && eb->y + 4 <= y + HB_H) { hurt = TRUE; gone = TRUE; shotDir = (eb->kind == 1) ? eb->sgn : (eb->vx > 0 ? 1 : eb->vx < 0 ? -1 : 0); if (!shotDir) shotDir = flip ? -1 : 1; }
             if (gone) { SPR_releaseSprite(eb->spr); eb->on = FALSE; }
             else SPR_setPosition(eb->spr, eb->x, eb->y);
         }
@@ -1669,6 +1416,9 @@ int main(bool hardReset)
             invuln = INVULN_FRAMES;
             if (hp) hp--;
             fxPlay(FX_IMP_ENEM_PROTA);
+            // bala enemiga (desactiva_disparo_mata_cdm de H Disparo.asm): suena tambien FX_imp_disp_prota y el heroe se gira hacia el que dispara,
+            // asi el respingo (hacia atras) le empuja en la direccion de la bala
+            if (shotDir) { fxPlay(FX_IMP_DISP_PROTA); flip = (shotDir > 0); }
             hudDirty = TRUE;
             if (hp == 0 && !dead)
             {
@@ -1676,7 +1426,7 @@ int main(bool hardReset)
                 SPR_setVisibility(spr, HIDDEN);
                 // original (explota_al_morir): el heroe se sustituye por la explosion grande (x+4, y+4)
                 heroEx = SPR_addSprite(&explo2, x + 4, y + 4, TILE_ATTR(sprPal, TRUE, FALSE, FALSE)); fxPlay(FX_EXP_HEROE); fxPlay(FX_EXP_GRANDE);      // explosion del heroe: capa grave larga + la grande
-                SPR_setAutoAnimation(heroEx, FALSE);
+                if (heroEx) SPR_setAutoAnimation(heroEx, FALSE);
             }
             // respingo del original (PATH_RESPINGO): salto corto hacia atras, sin control
             recoil = 3; jumping = TRUE; onGround = FALSE; jumpIdx = 5;
@@ -1735,7 +1485,6 @@ int main(bool hardReset)
             shakeT--;
             VDP_setHorizontalScroll(BG_B, shakeT ? ((shakeT & 1) ? 3 : -3) : 0);
         }
-        sfxUpdate();
         lightUpdate();
         SPR_update();
         frameEnd();

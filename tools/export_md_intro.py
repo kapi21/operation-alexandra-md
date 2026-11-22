@@ -89,6 +89,18 @@ def main():
     rows = [(list(map(int, ay[f])), [int(ay[f][8 + c]) & 15 if not (ay[f][8 + c] & 16) else 13 for c in range(3)]) for f in range(F)]
     sdata, sn = snd.music_rows(rows)
     sdata += bytes((0, 0, 127) * 3 + (0xF0,))                # ultimo fotograma en silencio (la cancion 'repite' ese)
+    # El canal A del AY son los chasquidos del dialogo (la melodia solo usa B y C): van aparte, ligados al fotograma de la pelicula,
+    # para que la musica siga sonando seguida aunque el jugador pase de pagina (como en el original, donde la musica va por interrupciones).
+    sdata = bytearray(sdata)
+    click = bytearray()
+    for f in range(sn + 1):
+        click += sdata[f * 10: f * 10 + 3]; sdata[f * 10: f * 10 + 3] = bytes((0, 0, 127))
+    # paginas: (empieza a escribir, espera con triangulo, fundido de salida) segun los puntos de control del emulador
+    mk = r['marks']; pages = []
+    for i, (f, k) in enumerate(mk):
+        if k == 'escribe' and i + 2 < len(mk) and mk[i + 1][1] == 'espera' and mk[i + 2][1] == 'fundido':
+            pages.append((f, mk[i + 1][0], mk[i + 2][0]))
+    print("paginas:", pages)
     stats = [sum(1 for k in range(1, F) if (ay[k][8 + c] & 15) > (ay[k - 1][8 + c] & 15) + 2) for c in range(3)]
     print("re-disparos por canal AY:", stats)
 
@@ -103,7 +115,10 @@ def main():
                 "extern const u16 in_ev[];               // pares (celda 0..999, tile)\n"
                 "extern const u16 in_palf[IN_NPALS];     // fotograma de cada cambio de paleta\n"
                 "extern const u16 in_pals[IN_NPALS][17];\n"
-                "extern const SongDef song_intro;\n#endif\n")
+                f"#define IN_NPAGES {len(pages)}\n"
+                "extern const u16 in_pages[IN_NPAGES][3];  // por pagina: fotograma en que empieza a escribir, en que espera (triangulo) y en que funde\n"
+                "extern const u8 in_click[];              // chasquidos del dialogo: 3 bytes por fotograma (canal FM 1: freq u16, TL | 0x80 = re-disparo)\n"
+                "extern const SongDef song_intro;         // musica de la intro (canales B y C del AY)\n#endif\n")
     with open("ports/md/src/intro_data.c", "w") as c:
         c.write('// Generado por tools/export_md_intro.py\n#include "intro_data.h"\n')
         c.write("const u16 ld_pal[17] = {" + ",".join(f"0x{ink_word(k):04X}" for k in ld_ink) + "};\n")
@@ -118,6 +133,8 @@ def main():
         c.write(f"const u16 in_ev[{len(ev)}] = {{" + ",".join(map(str, ev)) + "};\n")
         c.write("const u16 in_palf[IN_NPALS] = {" + ",".join(map(str, pal_f)) + "};\n")
         c.write("const u16 in_pals[IN_NPALS][17] = {" + ",".join("{" + ",".join(f"0x{x:04X}" for x in p) + "}" for p in pals) + "};\n")
+        c.write("const u16 in_pages[IN_NPAGES][3] = {" + ",".join("{%d,%d,%d}" % pg for pg in pages) + "};\n")
+        c.write(snd.carr("in_click", click))
         c.write(snd.carr("song_intro_data", sdata))
         c.write(f"const SongDef song_intro = {{ song_intro_data, {sn + 1}, {sn}, {{{INTRO_PATCH}}} }};\n")
 

@@ -1,0 +1,14 @@
+#ifndef SOUND_H
+#define SOUND_H
+#include <genesis.h>
+#include "sound_data.h"
+// efectos del original (SONIDOS de H Data.asm) + FX_EXP_HEROE sintetizado
+enum { FX_DISPARO_PROTA, FX_SALTO, FX_ATERRIZAJE, FX_EXP_PEQUENA, FX_EXP_GRANDE, FX_DISP_ARTEFACTO, FX_DISP_BIOLOGICO, FX_IMP_ART_CERRADO,
+       FX_IMP_ART_ABIERTO, FX_IMP_BIOLOGICO, FX_IMP_DISP_PROTA, FX_IMP_ENEM_PROTA, FX_ABRE_PUERTA, FX_COGER_OBJETO, FX_USAR_OBJETO,
+       FX_MENU_ESC, FX_MENU_OPCION, FX_TEXTO, FX_PRESS_FIRE, FX_DISPARO_PROTA_L, FX_EXP_HEROE };
+void soundInit(void);                    // PSG, YM2612 y la HInt que lleva el sonido
+void fxPlay(u8 id);                      // encola un efecto (el YM solo se toca desde la HInt)
+void songPlay(const SongDef* sg);
+void soundStop(void);
+void soundClick(const u8* f3);           // intro: canal FM 1 con los chasquidos del fotograma actual (NULL = la cancion)
+#endif
