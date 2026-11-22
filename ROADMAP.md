@@ -11,15 +11,15 @@ Mundo de 50 pantallas*, héroe*, disparo*, todos los enemigos* (babosa, ranas, a
 - Bugs corregidos y confirmados en consola (22-nov): destello del jefe en el vblank, START+C ya no activa el modo dios, modo dios se reinicia por partida, G/numero de pantalla se repintan tras texto/pausa.
 
 ## Revision de codigo (22-nov), pendiente
-- 50/60 Hz: HECHO (22-nov, sin probar en consola): logica a 50 pasos/s tambien en NTSC; temporizadores con los valores del original.
+- 50/60 Hz: HECHO y confirmado (22-nov): logica a 50 pasos/s tambien en NTSC; temporizadores con los valores del original.
 - Proyecto en git (rama main, commit por cada ROM confirmada en consola).
-- `loadScreen` rapido: HECHO (22-nov, sin probar en consola): 5,5 -> 0,8 fotogramas por pantalla.
+- `loadScreen` rapido: HECHO y confirmado (22-nov): 5,5 -> 0,8 fotogramas por pantalla.
 - Limpiar restos (SYS_disableInts en hudPut/restoreStatic/titleText, `hintN`, `sfxUpdate`, comentarios viejos); comprobar NULL de `SPR_addSprite`; textos a tabla por idioma; partir main.c; poner el proyecto en git.
 - Animacion de la planta: PSEQ tiene 26 valores para 30 pasos (comprobar con el ASM).
 
 ## Pendiente del original
-- Efecto del rayo: HECHO (22-nov, sin probar en consola), pantallas 33-49.
-- Menu de pausa como el original: HECHO (22-nov, sin probar en consola).
+- Efecto del rayo: HECHO y confirmado en consola (22-nov), pantallas 33-49.
+- Menu de pausa como el original: HECHO y confirmado en consola (22-nov).
 - Pantalla de introducción (pantalla 1 es la primera de juego; revisar si hay intro previa).
 - Probar en consola: tiles mortales y nieve (zona inferior de las pantallas 1/4/5/26 sin animar).
 
