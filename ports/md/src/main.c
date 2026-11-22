@@ -5,6 +5,7 @@
 #include "light_data.h"
 #include "title_data.h"
 #include "sound_data.h"
+#include "intro_data.h"
 
 // Hitbox del heroe dentro del sprite de 24x24 (margen lateral como el original)
 #define HB_L      4
@@ -892,6 +893,7 @@ static void resetGame(void)
 // ---------------- pantalla de titulo (original: PANTALLA_MENU, Ppal.asm inicio_menu + Pinta_texto_Menu) ----------------
 // Pantalla 0 (logo, sin HUD) con textos de colores en el plano A (fuentes de title_data en PAL2: 0 verde, 1 morado, 2 rojo1, 3 rojo2).
 #define TITLE_TILE_BASE (BG_TILE_BASE + 160)
+static u16 titleBase = TITLE_TILE_BASE;      // la pantalla de carga carga la fuente en otro sitio
 static void titleText(const char* t, u8 col, u8 row, u8 color)
 {
     for (u8 i = 0; t[i]; i++)
@@ -899,7 +901,7 @@ static void titleText(const char* t, u8 col, u8 row, u8 color)
         char c = t[i]; u8 k;
         if (c == ' ') k = 0; else if (c >= 'A' && c <= 'Z') k = 1 + c - 'A'; else if (c >= '0' && c <= '9') k = 27 + c - '0'; else if (c == ':') k = 37; else continue;
         SYS_disableInts();
-        VDP_setTileMapXY(BG_A, TILE_ATTR_FULL(PAL2, FALSE, FALSE, FALSE, TITLE_TILE_BASE + title_font[color][k]), col + i, row);
+        VDP_setTileMapXY(BG_A, TILE_ATTR_FULL(PAL2, FALSE, FALSE, FALSE, titleBase + title_font[color][k]), col + i, row);
         SYS_enableInts();
     }
 }
@@ -923,6 +925,7 @@ static void titleScreen(void)
     SYS_disableInts();
     VDP_clearPlane(BG_A, TRUE);
     PAL_setPalette(PAL2, title_pal, CPU);
+    titleBase = TITLE_TILE_BASE;
     VDP_loadTileData((const u32*) title_tiles, TITLE_TILE_BASE, TITLE_NTILES, CPU);
     VDP_setHorizontalScroll(BG_B, 0);
     SYS_enableInts();
@@ -959,6 +962,91 @@ static void titleScreen(void)
     SYS_disableInts(); VDP_clearPlane(BG_A, TRUE); SYS_enableInts();
 }
 
+// ---------------- pantalla de carga e intro del original (disco: LOADERSP.SCR y DISC.BIN; tools/export_md_intro.py) ----------------
+// La pantalla del CPC (40x25 celdas) va en las filas 1..25 del plano B con desplazamiento vertical de 4 px (centrada); el resto del plano es
+// un tile liso con el color del borde (PAL1[1]). Indice de color = tinta del CPC; la tinta 0 sale del color de fondo (PAL0[0]).
+#define CPC_BASE    TILE_USER_INDEX
+static bool anyPress(u16* prev)               // flanco de A/B/C/START
+{
+    u16 j = JOY_readJoypad(JOY_1), e = j & ~*prev; *prev = j;
+    return (e & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START)) != 0;
+}
+// La tinta 0 es transparente en los tiles (indice 0): debajo, en el plano A, la zona de la pantalla CPC es un tile liso con PAL1[2] = color de la
+// tinta 0, y el plano B (la imagen) va con prioridad encima. Fuera de esa zona (y en el overscan) se ve el color de fondo = PAL1[1] = borde.
+static void cpcPlane(u16 ntiles)
+{
+    static const u32 solid[8] = { 0x22222222, 0x22222222, 0x22222222, 0x22222222, 0x22222222, 0x22222222, 0x22222222, 0x22222222 };
+    VDP_loadTileData(solid, CPC_BASE + ntiles, 1, CPU);
+    VDP_clearPlane(BG_A, TRUE); VDP_clearPlane(BG_B, TRUE);
+    for (u8 r = 1; r <= 25; r++)
+        for (u8 c = 0; c < 40; c++)
+        {
+            VDP_setTileMapXY(BG_A, TILE_ATTR_FULL(PAL1, FALSE, FALSE, FALSE, CPC_BASE + ntiles), c, r);
+            VDP_setTileMapXY(BG_B, TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, CPC_BASE), c, r);
+        }
+    VDP_setVerticalScroll(BG_B, -4); VDP_setVerticalScroll(BG_A, -4);
+    VDP_setBackgroundColor(16 + 1);
+}
+static void cpcPal(const u16* p17)            // 16 tintas + borde (en el vblank: justo tras frameEnd)
+{
+    PAL_setColors(0, p17, 16, CPU);
+    PAL_setColor(16 + 1, p17[16]); PAL_setColor(16 + 2, p17[0]);
+}
+static void cpcBlack(void) { static const u16 z[17] = { 0 }; cpcPal(z); }
+
+static bool loaderScreen(void)                 // TRUE si se pulso un boton (salta tambien la intro)
+{
+    VDP_setEnable(FALSE);
+    cpcBlack();
+    VDP_loadTileData((const u32*) ld_tiles, CPC_BASE, LD_NTILES, DMA);
+    cpcPlane(LD_NTILES);
+    VDP_setTileMapDataRectEx(BG_B, ld_map, TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, CPC_BASE), 0, 1, 40, 25, 40, CPU);
+    titleBase = CPC_BASE + LD_NTILES + 1;
+    VDP_loadTileData((const u32*) title_tiles, titleBase, TITLE_NTILES, CPU);
+    PAL_setPalette(PAL2, title_pal, CPU);
+    titleText("MD VERSION KAPITOSTES 2026", 7, 26, 3);         // bajo la imagen, en el borde (fila 26 = lineas 212-219)
+    cpcPal(ld_pal);
+    VDP_setEnable(TRUE);
+    u16 prev = 0xFFFF;
+    for (u16 f = 0; f < 250; f++)              // ~5 s (el original la muestra mientras carga el juego)
+    {
+        frameEnd();
+        if (anyPress(&prev)) return TRUE;
+    }
+    return FALSE;
+}
+
+static void introPlay(void)                   // pelicula grabada de la intro: cambios de celdas y de paleta por fotograma + su musica
+{
+    frameEnd(); cpcBlack();
+    VDP_setEnable(FALSE);
+    VDP_loadTileData((const u32*) in_tiles, CPC_BASE, IN_NTILES, DMA);
+    cpcPlane(IN_NTILES);
+    VDP_setEnable(TRUE);
+    songPlay(&song_intro);
+    u16 prev = 0xFFFF, p = 0;
+    for (u16 f = 0; f < IN_FRAMES; f++)
+    {
+        frameEnd();
+        if (p < IN_NPALS && in_palf[p] == f) cpcPal(in_pals[p++]);
+        for (u16 k = in_fev[f]; k < in_fev[f + 1]; k++)
+        {
+            u16 cell = in_ev[2 * k];
+            VDP_setTileMapXY(BG_B, TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, CPC_BASE + in_ev[2 * k + 1]), cell % 40, 1 + cell / 40);
+        }
+        if (anyPress(&prev)) break;
+    }
+    soundStop();
+}
+
+static void cpcEnd(void)                      // deja el VDP como lo espera el juego
+{
+    frameEnd(); cpcBlack();
+    VDP_clearPlane(BG_A, TRUE); VDP_clearPlane(BG_B, TRUE);
+    VDP_setVerticalScroll(BG_B, 0); VDP_setVerticalScroll(BG_A, 0);
+    VDP_setBackgroundColor(0);
+}
+
 int main(bool hardReset)
 {
     VDP_setScreenWidth320();
@@ -972,6 +1060,12 @@ int main(bool hardReset)
     ntsc = !IS_PAL_SYSTEM;
     SPR_init();
     PSG_reset();
+
+#if (!defined(TEST_SCREEN) && !defined(TEST_INPUT) && !defined(TEST_DIE) && !defined(TEST_DBG) && !defined(TEST_LONGSHOT) && !defined(TEST_TITLE) && !defined(TEST_LOADTIME)) || defined(TEST_INTRO)
+    // al encender: pantalla de carga e intro del original (un boton en la pantalla de carga salta las dos; en la intro, la intro)
+    if (!loaderScreen()) introPlay();
+    cpcEnd();
+#endif
 
     while (TRUE)        // titulo -> partida -> (game over / final) -> titulo
     {

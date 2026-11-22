@@ -63,6 +63,11 @@ def music(name):
         if p.song_loops == 2: break
         out.append((r, list(p.vol)))
         if len(out) > 20000: raise RuntimeError("la cancion no cierra el bucle")
+    data, n = music_rows(out)
+    return data, n, loop_start
+
+def music_rows(out):
+    """Filas (registros AY, volumen de cada canal) a 50 Hz -> flujo FM de 10 bytes por fotograma (lo usa tambien la intro)."""
     data = bytearray()
     last_fr = [fm_freq(300)] * 3; prev_v = [0, 0, 0]
     for r, vol in out:
@@ -78,7 +83,7 @@ def music(name):
                 tl = 127; retrig = False; prev_v[ch] = 0
             data += bytes((last_fr[ch] & 255, last_fr[ch] >> 8, tl | (0x80 if retrig else 0)))
         data.append(noise_of(r, vol))
-    return data, len(out), loop_start
+    return data, len(out)
 
 def parse_sonidos():
     src = open(BASE + "H Data.asm", encoding="latin-1").read()

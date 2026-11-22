@@ -20,7 +20,7 @@ Mundo de 50 pantallas*, héroe*, disparo*, todos los enemigos* (babosa, ranas, a
 ## Pendiente del original
 - Efecto del rayo: HECHO y confirmado en consola (22-nov), pantallas 33-49.
 - Menu de pausa como el original: HECHO y confirmado en consola (22-nov).
-- Pantalla de introducción (pantalla 1 es la primera de juego; revisar si hay intro previa).
+- Pantalla de carga + intro del original: HECHAS (22-nov, sin probar en consola).
 - Probar en consola: tiles mortales y nieve (zona inferior de las pantallas 1/4/5/26 sin animar).
 
 ## Ideas nuevas (pedidas por el usuario, 2026-11-22)
