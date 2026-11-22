@@ -141,6 +141,57 @@ def synth_boom(frames, f0, f1, tl0, tl1, att0, hold, seed):
         data += bytes((fr & 255, fr >> 8, min(126, tl), nz))
     return data
 
+def nz_byte(att, rate):                         # ruido PSG: atenuacion 0..15 (15 = sin ruido), rate 0 agudo / 1 medio / 2 grave
+    att = max(0, min(15, int(round(att))))
+    return 0xF0 if att >= 15 else (att << 4) | 4 | rate
+
+def hz(f): return fm_freq(62500 / max(20.0, f))
+
+def synth_shot(kind, long=False):
+    """Disparo del heroe (pedido del usuario: que suene mas a arma). Golpe seco de ruido blanco con ataque al maximo y cola corta
+    + un 'chasquido' FM grave que cae de tono. A: pistola seca; B: fusil (mas cuerpo y cola); C: golpe con mucho grave.
+    El largo (Tommy Gun) alarga la cola 3 fotogramas."""
+    n, f0, f1, tl0, tail, rates = {'A': (7, 160, 70, 6, 4, (0, 0, 1, 1, 2, 2, 2)),
+                                   'B': (11, 120, 45, 2, 7, (0, 0, 1, 1, 1, 2, 2, 2, 2, 2, 2)),
+                                   'C': (9, 200, 40, 0, 5, (0, 1, 1, 2, 2, 2, 2, 2, 2))}[kind]
+    if long: n += 3; rates = rates + (2, 2, 2)
+    data = bytearray()
+    for t in range(n):
+        k = t / (n - 1)
+        fr = hz(f0 + (f1 - f0) * min(1.0, t / 3))
+        tl = 127 if t > 4 else int(tl0 + t * 18)                      # el chasquido FM solo los 4-5 primeros fotogramas
+        att = 0 if t < 2 else 2 + (13 * ((t - 2) / max(1, n - 3)) ** 0.8) # golpe al maximo y cola que se apaga
+        if t >= n - 1: att = 15
+        data += bytes((fr & 255, fr >> 8, min(127, tl), nz_byte(att, rates[min(t, len(rates) - 1)])))
+    return data
+
+def synth_door(kind):
+    """Puerta automatica (openDoor sube la puerta 5 tiles x 8 fotogramas = 40): motor/neumatica y golpe al final (fotograma 40).
+    A: motor electrico (zumbido FM grave que sube de tono) + siseo suave; B: neumatica (siseo de ruido que se va apagando, sin tono);
+    C: servo (tono que sube a pulsos de 4 fotogramas, como un motor paso a paso)."""
+    data = bytearray()
+    for t in range(48):
+        if t < 40:
+            k = t / 39
+            if kind == 'A': f, tl, att, rate = 70 + 50 * k, 16, 9, 2
+            elif kind == 'B': f, tl, att, rate = 60, 127, 3 + 6 * k, 0 if t < 20 else 1
+            else: f, tl, att, rate = 90 + 70 * k, (14 if (t // 4) % 2 == 0 else 30), 12, 2
+            if t < 2 and kind != 'B': tl = 6                                # arranque
+        else:                                                               # golpe de tope: ruido grave al maximo + FM grave que cae
+            u = t - 40
+            f, tl, att, rate = 55 - 4 * u, (0 if u < 3 else 127), 0 + 2 * u, 2
+            if u == 7: att = 15
+        fr = hz(f)
+        data += bytes((fr & 255, fr >> 8, min(127, int(tl)), nz_byte(att, rate)))
+    return data
+
+# variantes para elegir de oido en la prueba de sonido (FX 22-27 en el menu); el juego usa la que diga CHOSEN
+SHOT_VARIANTS, DOOR_VARIANTS = "ABC", "ABC"
+CHOSEN_SHOT, CHOSEN_DOOR = 'A', 'A'
+FX_SHOT, FX_SHOT_L, FX_DOOR = 0, 19, 12
+# parche FM de cada efecto (antes estaba fijo en sound.c): 0 lead, 1 grave metalico, 2 campana
+FX_PATCH = [0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 0, 0, 0, 0, 0, 1]
+
 BOOMS = {3: (30, 70, 55, 14, 80, 0, 12, 3),               # explosion pequena (babosa, rana, disparador)
          4: (56, 60, 40, 8, 85, 0, 24, 4),                # explosion grande (almeja, planta, torreta, pulpo, bombona)
          20: (96, 50, 32, 4, 90, 0, 44, 5)}               # muerte del heroe (se toca junto a la grande)
@@ -174,12 +225,20 @@ def main():
         d = synth_boom(n, f0, f1, tl0, tl1, a0, hold, seed)
         if i < len(fx): fx[i] = (fx[i][0], n, d)
         else: fx.append((0, n, d))
+    # disparo del heroe y puerta automatica: sintetizados (la version elegida) + todas las variantes al final para la prueba de sonido
+    s = synth_shot(CHOSEN_SHOT); fx[FX_SHOT] = (fx[FX_SHOT][0], len(s) // 4, s)
+    s = synth_shot(CHOSEN_SHOT, True); fx[FX_SHOT_L] = (fx[FX_SHOT_L][0], len(s) // 4, s)
+    s = synth_door(CHOSEN_DOOR); fx[FX_DOOR] = (fx[FX_DOOR][0], len(s) // 4, s)
+    patch = list(FX_PATCH)
+    patch[FX_SHOT] = patch[FX_SHOT_L] = 1; patch[FX_DOOR] = 1
+    for v in SHOT_VARIANTS: s = synth_shot(v); fx.append((0, len(s) // 4, s)); patch.append(1)
+    for v in DOOR_VARIANTS: s = synth_door(v); fx.append((0, len(s) // 4, s)); patch.append(1)
     h = open("ports/md/src/sound_data.h", "w"); c = open("ports/md/src/sound_data.c", "w")
     h.write("#ifndef SOUND_DATA_H\n#define SOUND_DATA_H\n#include <genesis.h>\n"
             "// Generado por tools/export_md_sound.py. Musica: 7 bytes por fotograma (3 tonos u16 + ruido u8); efectos: 3 bytes (tono u16 del canal + ruido u8)\n"
             "typedef struct { const u8* data; u16 frames; u16 loopTo; u8 patch[3]; } SongDef;   // musica FM: 10 bytes por fotograma; patch = parche FM de cada canal\n"
             "typedef struct { const u8* data; u16 frames; u8 ch; } FxDef;\n"
-            f"#define NUM_FX {len(fx)}\nextern const SongDef song_menu, song_ingame;\nextern const FxDef fxs[NUM_FX];\n#endif\n")
+            f"#define NUM_FX {len(fx)}\nextern const SongDef song_menu, song_ingame;\nextern const FxDef fxs[NUM_FX];\nextern const u8 fxPatch[NUM_FX];   // parche FM de cada efecto\n#endif\n")
     c.write('// Generado por tools/export_md_sound.py\n#include "sound_data.h"\n')
     for key, name in (("menu", "ER-Menu.bin"), ("ingame", "ER-ingame.bin")):
         d, n, ls = music(name)
@@ -188,6 +247,7 @@ def main():
         c.write(f"const SongDef song_{key} = {{ song_{key}_data, {n}, {ls}, {{{SONG_PATCH[key]}}} }};\n")
     for i, (ch, n, d) in enumerate(fx):
         c.write(carr(f"fx{i}_data", d))
+    c.write("const u8 fxPatch[NUM_FX] = {" + ",".join(map(str, patch)) + "};\n")
     c.write("const FxDef fxs[NUM_FX] = {" + ",".join(f"{{fx{i}_data,{n},{ch}}}" for i, (ch, n, d) in enumerate(fx)) + "};\n")
     print("efectos:", [(i, n, ch) for i, (ch, n, d) in enumerate(fx)])
     h.close(); c.close()

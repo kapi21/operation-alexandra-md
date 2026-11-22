@@ -40,7 +40,7 @@ static const FmPatch fmPatches[6] = {
     // 5 pad/arpegio (musica): casi sinusoidal, con un par desafinado para dar cuerpo
     { (2 << 3) | 4, { { 0x01, 46, 31, 0, 0, 0x0F }, { 0x01, 0, 31, 0, 0, 0x0F }, { 0x31, 50, 31, 0, 0, 0x0F }, { 0x31, 6, 31, 0, 0, 0x0F } } },
 };
-static const u8 fxPatch[NUM_FX] = { 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 0, 0, 0, 0, 0, 1 };
+// el parche FM de cada efecto (fxPatch) lo genera tools/export_md_sound.py en sound_data.c
 static const FxDef* fmFx[2] = { NULL, NULL };
 static u16 fmPos[2] = { 0, 0 };
 static bool fmKeyOn[2] = { FALSE, FALSE };
