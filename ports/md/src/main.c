@@ -461,6 +461,8 @@ static void vintCb(void)
 // recorre snowPal[8] en la paleta 1, que solo usan los tiles de nieve de esas pantallas
 static bool snowOn = FALSE;
 static u8 snowStep = 0, snowT = 0;
+static bool beamOn = FALSE, beamYel = FALSE;
+static u8 beamT = 0;
 
 // El juego va a 50 pasos por segundo como el CPC en cualquier consola: en NTSC (60 Hz) se espera un vblank de mas cada 5 pasos,
 // asi que la velocidad, los saltos y todos los temporizadores son los del original tambien en una Mega Drive americana/japonesa.
@@ -473,11 +475,19 @@ static void frameEnd(void)
     if (ntsc && ++ntscN >= 5) { ntscN = 0; SYS_doVBlankProcess(); }
     // Paletas: SIEMPRE en el vblank y por CPU justo despues del proceso de vblank (cambiarlas con el haz dibujando o encolarlas por DMA detras de los tiles de
     // sprites dejaba puntos de basura sobre el HUD en el parpadeo de la luz)
+    bool wrote = palPending;
     if (palPending)
     {
         if (palFlash) { PAL_setPalette(PAL0, flashPal[0], CPU); PAL_setPalette(PAL1, flashPal[1], CPU); }
         else { PAL_setPalette(PAL0, palDark ? darkPal[0] : normPal[0], CPU); PAL_setPalette(PAL1, palDark ? darkPal[1] : normPal[1], CPU); }
         palPending = FALSE;
+    }
+    // rayo (pantallas 33+ con tinta 8): naranja / amarillo cada 2 fotogramas (myInt2..4 del original); se reescribe tras cualquier cambio de paleta
+    if (beamOn)
+    {
+        bool chg = wrote;
+        if (++beamT >= 2) { beamT = 0; beamYel = !beamYel; chg = TRUE; }
+        if (chg) { PAL_setColor(15, beamCol[beamYel]); PAL_setColor(16 + 15, beamCol[beamYel]); }
     }
     if (snowOn && ++snowT >= 2)
     {
@@ -596,6 +606,7 @@ static void loadScreen(u8 n)
     initLight(n);
     PAL_setPalette(PAL0, palDark ? darkPal[0] : normPal[0], CPU); PAL_setPalette(PAL1, palDark ? darkPal[1] : normPal[1], CPU); PAL_setPalette(PAL2, normPal[2], CPU); palPending = FALSE;   // pantalla apagada: se puede escribir ya
     snowOn = (n == 1 || n == 2 || n == 3 || n == 4 || n == 5 || n == 6 || n == 17 || n == 26); snowStep = 0; snowT = 0;
+    beamOn = cur->beam; beamT = 0; beamYel = FALSE;      // la paleta exportada ya trae el naranja en el indice 15
     if (dbgScreen) dbgDraw();
     VDP_setEnable(TRUE);
 }
@@ -813,31 +824,52 @@ static void hiSave(void)
 }
 
 // ---------------- pausa (original: Pinta_HUD_Input_Fin, menu PAUSE / CONTINUE / EXIT en el HUD) ----------------
-static void pauseDraw(u8 sel)
+// Como el original: todo el HUD es un unico panel (marco izquierdo + relleno hasta la col 37, sin retrato), PAUSE en morado en (fila 1, col 11)
+// y las opciones en (filas 2-3, col 18): la elegida en COLOR_ROJO2 con el triangulo delante, la otra en COLOR_ROJO1. Filas MD = filas del original + 1.
+static void pauseWord(const char* s, const u16* az, u8 col, u8 row)        // az: fuente A..Z (NULL = hud_font, rojo2)
 {
-    static const char* const TX[3] = { "PAUSE", "CONTINUE", "EXIT" };
-    hudPanel(TRUE);
-    endText(TX[0], 18, 2);
-    endText(TX[1], 17, 3); endText(TX[2], 17, 4);
-    hudPut(hud_font['>' - 32], 15, 3 + sel);
+    for (u8 i = 0; s[i]; i++) hudPut(az ? az[s[i] - 'A'] : hud_font[s[i] - 32], col + i, row);
+}
+static void pauseDraw(u8 sel, bool full)
+{
+    if (full)
+    {
+        if (gPortrait) SPR_setVisibility(gPortrait, HIDDEN);
+        for (u8 r = 0; r < HUD_ROWS; r++)
+            for (u8 c = 2; c <= 37; c++) hudPut(hud_map[r * HUD_COLS + 2], c, r + 1);       // relleno (Pinta_Relleno_HUD x18 desde la col 2)
+        pauseWord("PAUSE", hud_font_pur, 11, 2);
+    }
+    pauseWord("CONTINUE", sel == 0 ? NULL : hud_font_r1, 18, 3);
+    pauseWord("EXIT", sel == 1 ? NULL : hud_font_r1, 18, 4);
+    for (u8 k = 0; k < 2; k++) hudPut(sel == k ? hud_tri[0] : hud_map[1 * HUD_COLS + 2], 17, 3 + k);
+}
+static void pauseClose(void)              // vuelve el HUD de juego (Pinta_HUD_Juego)
+{
+    for (u8 r = 0; r < HUD_ROWS; r++)
+        for (u8 c = 0; c < HUD_COLS; c++) hudPut(hud_map[r * HUD_COLS + c], c, r + 1);
+    if (gPortrait) SPR_setVisibility(gPortrait, VISIBLE);
+    if (dbgScreen) dbgDraw();
+    if (god) godDraw();
 }
 static bool pauseMenu(void)         // TRUE = salir al titulo
 {
     const u16 OK = BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START;
     u8 sel = 0; u16 prev = 0xFFFF;
     fxPlay(FX_MENU_ESC);
-    pauseDraw(sel);
+    pauseDraw(sel, TRUE);
+    SPR_update();
     for (;;)
     {
         frameEnd();
         u16 j = JOY_readJoypad(JOY_1), edge = j & ~prev; prev = j;
-        if (edge & (BUTTON_UP | BUTTON_DOWN)) { sel ^= 1; fxPlay(FX_MENU_OPCION); pauseDraw(sel); }
+        if (edge & (BUTTON_UP | BUTTON_DOWN)) { sel ^= 1; fxPlay(FX_MENU_OPCION); pauseDraw(sel, FALSE); }
+        if (edge & BUTTON_START) { sel = 0; break; }          // ESC del original: siempre CONTINUE
         if (edge & OK) break;
     }
     fxPlay(FX_MENU_ESC);
     hiSave();
     while (JOY_readJoypad(JOY_1) & OK) frameEnd();
-    hudPanel(FALSE);
+    pauseClose();
     return sel == 1;
 }
 

@@ -18,7 +18,8 @@ Mundo de 50 pantallas*, héroe*, disparo*, todos los enemigos* (babosa, ranas, a
 - Animacion de la planta: PSEQ tiene 26 valores para 30 pasos (comprobar con el ASM).
 
 ## Pendiente del original
-- Efecto del rayo de la pantalla 33 (tinta alterna naranja/amarilla).
+- Efecto del rayo: HECHO (22-nov, sin probar en consola), pantallas 33-49.
+- Menu de pausa como el original: HECHO (22-nov, sin probar en consola).
 - Pantalla de introducción (pantalla 1 es la primera de juego; revisar si hay intro previa).
 - Probar en consola: tiles mortales y nieve (zona inferior de las pantallas 1/4/5/26 sin animar).
 

@@ -58,6 +58,9 @@ def main():
     # fuente de los textos del protagonista (glifo + degradado COLOR_ROJO2 = tile LUT 37), ASCII 32..95, y triangulo de "pulsa una tecla"
     dyn["font"] = [glyph_rgb(chr(c), 37) for c in range(32, 96)]
     dyn["tri"] = [tile_rgb(64)]
+    # menu de pausa (Pinta_HUD_Input_Fin): PAUSE en COLOR_MORADO (35), opcion elegida COLOR_ROJO2 (37 = hud_font), la otra COLOR_ROJO1 (36); A..Z
+    dyn["font_pur"] = [glyph_rgb(chr(c), LUT_PUR) for c in range(65, 91)]
+    dyn["font_r1"] = [glyph_rgb(chr(c), LUT_RED) for c in range(65, 91)]
     # iconos de objeto que se lleva (cuadro libre del HUD: fila 1, col 36; stiles 2x2 del tileset1)
     import build_map as bmap, export_md_world as ew
     stl = bmap.parse_stiles(ew.BASE + "stiles-new1.asm"); ali = ew.stile_aliases(ew.BASE + "stiles-new1.asm")
@@ -103,7 +106,7 @@ def main():
         f.write("#ifndef HUD_DATA_H\n#define HUD_DATA_H\n#include <genesis.h>\n"
                 f"#define HUD_NTILES {len(tiles)}\n#define HUD_COLS {COLS}\n#define HUD_ROWS {ROWS}\n"
                 "extern const u16 hud_pal[16];\nextern const u32 hud_tiles[][8];\nextern const u16 hud_map[HUD_COLS*HUD_ROWS];\n"
-                "extern const u16 hud_bar_top[3], hud_bar_bot[3], hud_empty[2], hud_dig_pur[10], hud_dig_red[10], hud_gameover[9], hud_icon_lata[4], hud_icon_valvula[4], hud_font[64], hud_tri[1];\n#endif\n")
+                "extern const u16 hud_bar_top[3], hud_bar_bot[3], hud_empty[2], hud_dig_pur[10], hud_dig_red[10], hud_gameover[9], hud_icon_lata[4], hud_icon_valvula[4], hud_font[64], hud_tri[1], hud_font_pur[26], hud_font_r1[26];\n#endif\n")
     with open("ports/md/src/hud_data.c", "w") as f:
         f.write('// Generado por tools/export_md_hud.py\n#include "hud_data.h"\n')
         f.write("const u16 hud_pal[16] = {" + ",".join(f"0x{word(c):04X}" for c in pal) + "};\n")
@@ -113,7 +116,7 @@ def main():
         f.write("};\nconst u16 hud_map[] = {\n")
         for r in hmap: f.write(",".join(str(v) for v in r) + ",\n")
         f.write("};\n")
-        for k in ("bar_top", "bar_bot", "empty", "dig_pur", "dig_red", "gameover", "icon_lata", "icon_valvula", "font", "tri"):
+        for k in ("bar_top", "bar_bot", "empty", "dig_pur", "dig_red", "gameover", "icon_lata", "icon_valvula", "font", "tri", "font_pur", "font_r1"):
             f.write(f"const u16 hud_{k}[{len(out[k])}] = {{" + ",".join(str(v) for v in out[k]) + "};\n")
 
 if __name__ == "__main__":

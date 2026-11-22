@@ -26,6 +26,12 @@ SNOW_SCREENS = {1, 2, 3, 4, 5, 6, 17, 26}
 SNOW1 = {1, 4, 5, 26}
 SNOW_ROWS = (0, 12, 23)      # nieve1 (1,4,5,26): la zona 3 (filas 13+) conserva los colores normales (cristales malvas, azules, blancos); nieve2: todo animado
 SNOW_TILES = {26, 27, 40, 41, 42, 43, 47, 59, 60, 61, 62, 91, 127}      # tileset 1: stiles 109 (cielo) y 110 (cielo + banco de nieve)
+# RAYO (H Interrupciones.asm, myInt2..4, 'beam'): desde la pantalla 33 la tinta 8 de toda la zona de juego alterna naranja (#4E) / amarillo (#4A)
+# cada 2 fotogramas. Aqui los pixeles de la tinta 8 van al indice 15 de las dos paletas del fondo (reservado) y el juego cambia ese color.
+BEAM_FROM = 33
+BEAM_PEN = 8
+BEAM_IDX = 15
+def beam_rgb(hw): return mdgfx.snap_md(np.array([CPC_HW[hw]], np.float32))[0]
 
 def snow_pal(step):
     """16 colores MD (indice = tinta; la tinta 0 se pasa al indice 14, que el original no usa). Grupos: tintas 2-5 blanco (4b),
@@ -183,10 +189,22 @@ def export_screen(n, stiles, objs=(), alias=None):
         for ty in range(2):
             for tx in range(2): tiles[(1 + ty) * 40 + 29 + tx] = ft[(2 + ty) * 40 + 29 + tx]
     nmap = len(tiles)
+    def pen_tiles(g):       # tinta original de cada pixel, troceada igual que to_tiles
+        idx = np.repeat(render_idx(g)[:, ::2], 2, axis=1)
+        return idx.reshape(28, 8, 40, 8).transpose(0, 2, 1, 3).reshape(-1, 8, 8)
+    beam = n >= BEAM_FROM
+    if beam: pens = pen_tiles(gfull)
     if foot:
         base = to_tiles(grid)
         extra = [base[r * 40 + c] for f in foot for (r, c) in f[6]]
-        if extra: tiles = np.concatenate([tiles, np.array(extra)])
+        if extra:
+            tiles = np.concatenate([tiles, np.array(extra)])
+            if beam:
+                pb = pen_tiles(grid)
+                pens = np.concatenate([pens, np.array([pb[r * 40 + c] for f in foot for (r, c) in f[6]])])
+    beammask = (pens == BEAM_PEN) if beam else np.zeros(tiles.shape[:3], bool)
+    beam = bool(beammask.any())        # solo se reserva el indice 15 si la pantalla tiene tinta 8
+    if beam and beammask.any(): print(f'  pantalla {n}: rayo (tinta {BEAM_PEN}) en {int(beammask.any((1, 2)).sum())} tiles')
     feat = np.concatenate([tiles.mean((1, 2)), tiles.std((1, 2))], 1)
     snowmask = np.zeros(len(tiles), bool); snowpen = np.zeros(tiles.shape[:3], np.uint8)
     if n in SNOW_SCREENS:
@@ -211,17 +229,23 @@ def export_screen(n, stiles, objs=(), alias=None):
         sel = tiles[lab == g]
         if len(sel) == 0:
             pals.append(np.zeros((16, 3), np.float32)); continue
-        px = sel.reshape(-1, 3); nz = px[(px.sum(1) > 0)]
+        bsel = beammask[lab == g]
+        px = sel[~bsel] if beam else sel.reshape(-1, 3); nz = px[(px.sum(1) > 0)]
         if len(nz) == 0: nz = np.array([[255, 255, 255]], np.float32)
         if n in LIGHT_SCREENS:      # una sola paleta de 15 colores: sin ponderar, el azul/gris del fondo se come los cristales (malva, azul claro, blanco). Se limita el peso de cada color
             u, cnt = np.unique(nz.astype(np.uint8), axis=0, return_counts=True)
             nz = np.repeat(u, np.minimum(cnt, 40), axis=0).astype(np.float32)
-        q = Image.fromarray(nz.astype(np.uint8).reshape(-1, 1, 3), 'RGB').quantize(15, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
-        pp = np.array(q.getpalette()[:45], dtype=np.float32).reshape(-1, 3)
+        ncol = 14 if beam else 15        # con rayo, el indice 15 queda reservado para la tinta 8
+        q = Image.fromarray(nz.astype(np.uint8).reshape(-1, 1, 3), 'RGB').quantize(ncol, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+        pp = np.array(q.getpalette()[:ncol * 3], dtype=np.float32).reshape(-1, 3)
+        if len(pp) < ncol: pp = np.vstack([pp, np.zeros((ncol - len(pp), 3), np.float32)])
         pp = mdgfx.snap_md(np.vstack([[0, 0, 0], pp]))
+        if beam: pp = np.vstack([pp, beam_rgb(0x4E)[None]])
         pals.append(pp)
-        d = ((sel[:, :, :, None, :] - pp[None, None, None]) ** 2).sum(-1)
-        remap[lab == g] = d.argmin(-1)
+        d = ((sel[:, :, :, None, :] - pp[None, None, None, :ncol + 1]) ** 2).sum(-1)
+        r = d.argmin(-1).astype(np.uint8)
+        if beam: r[bsel] = BEAM_IDX
+        remap[lab == g] = r
     uniq, order, tmap = {}, [], []
     for i in range(len(tiles)):
         key = (int(lab[i]), remap[i].tobytes())
@@ -242,7 +266,7 @@ def export_screen(n, stiles, objs=(), alias=None):
     for (oid, kind, ox, oy, w, h, cells, aux) in foot:
         sts.append((oid, kind, ox, oy, w, h, len(rest), aux))
         rest += tmap[off:off + len(cells)]; off += len(cells)
-    return pals, order, tmap[:nmap], col, sts, rest
+    return pals, order, tmap[:nmap], col, sts, rest, beam
 
 def main():
     nums = [int(a) for a in sys.argv[1:]] or list(range(0, 51))
@@ -261,12 +285,12 @@ def main():
             "typedef struct { s16 y, x, range; s8 dir; u8 type, cad; } EnemyDef;   // type: 0 babosa, 1 rana corredora, 2/3 almeja facil/dificil horiz., 4/5 vert.\n"
             "typedef struct { u8 id, kind, col, row, w, h; u16 rest; u8 aux; } StaticDef;   // kind: 0 botiquin, 1 arma, 2 objeto que se lleva, 3 generador, 4 botonera, 5 puerta, 6 texto\n"
             "typedef struct { const u32 (*tiles)[8]; u16 ntiles; const u16* map; const u16 (*pal)[16]; const u8* col;\n"
-            "                 s8 nav[4]; u8 nEn; const EnemyDef* en; u8 nSt; const StaticDef* st; const u16* rest; } ScreenDef;\n"
-            "extern const ScreenDef screens[NUM_SCREENS];\nextern const u16 snowPal[8][16];\n#endif\n")
+            "                 s8 nav[4]; u8 nEn; const EnemyDef* en; u8 nSt; const StaticDef* st; const u16* rest; u8 beam; } ScreenDef;   // beam: el indice 15 de PAL0/PAL1 es la tinta 8 (rayo)\n"
+            "extern const ScreenDef screens[NUM_SCREENS];\nextern const u16 snowPal[8][16];\nextern const u16 beamCol[2];\n#endif\n")
     c.write('// Generado por tools/export_md_world.py\n#include "world_data.h"\n')
-    maxt = 0; counts = {}; stn = {}
+    maxt = 0; counts = {}; stn = {}; beams = {}
     for n in nums:
-        pals, order, tmap, col, sts, rest = export_screen(n, stiles, stat.get(n, []), alias)
+        pals, order, tmap, col, sts, rest, bm_ = export_screen(n, stiles, stat.get(n, []), alias)
         counts[n] = len(order); maxt = max(maxt, len(order)); print(f"pantalla {n}: {len(order)} tiles", flush=True)
         c.write(f"static const u16 pal{n}[2][16] = {{" + ",".join("{" + ",".join(f"0x{md_word(p):04X}" for p in pp) + "}" for pp in pals) + "};\n")
         c.write(f"static const u32 til{n}[][8] = {{\n")
@@ -279,16 +303,17 @@ def main():
         if sts:
             c.write(f"static const u16 rest{n}[] = {{" + ",".join(f"0x{(g << 13) | t:04X}" for t, g in rest) + "};\n")
             c.write(f"static const StaticDef st{n}[] = {{" + ",".join("{%d,%d,%d,%d,%d,%d,%d,%d}" % q for q in sts) + "};\n")
-        stn[n] = sts
+        stn[n] = sts; beams[n] = bm_
         el = ens.get(n, [])
         if el:
             c.write(f"static const EnemyDef en{n}[] = {{" + ",".join("{%d,%d,%d,%d,%d,%d}" % e for e in el) + "};\n")
     c.write("\nconst u16 snowPal[8][16] = {" + ",".join("{" + ",".join(f"0x{md_word(p):04X}" for p in snow_pal(k)) + "}" for k in range(8)) + "};\n")
+    c.write("const u16 beamCol[2] = {" + ",".join(f"0x{md_word(beam_rgb(k)):04X}" for k in (0x4E, 0x4A)) + "};      // rayo: naranja / amarillo\n")
     c.write("\nconst ScreenDef screens[NUM_SCREENS] = {\n")
     for n in range(51):
         if n in nums:
             nv = nav.get(n, [-1] * 4); el = ens.get(n, [])
-            c.write(f"  [{n}] = {{ til{n}, {counts[n]}, map{n}, pal{n}, col{n}, {{{','.join(map(str, nv))}}}, {len(el)}, {'en%d' % n if el else 'NULL'}, {len(stn[n])}, {'st%d' % n if stn[n] else 'NULL'}, {'rest%d' % n if stn[n] else 'NULL'} }},\n")
+            c.write(f"  [{n}] = {{ til{n}, {counts[n]}, map{n}, pal{n}, col{n}, {{{','.join(map(str, nv))}}}, {len(el)}, {'en%d' % n if el else 'NULL'}, {len(stn[n])}, {'st%d' % n if stn[n] else 'NULL'}, {'rest%d' % n if stn[n] else 'NULL'}, {int(beams[n])} }},\n")
     c.write("};\n")
     h.close(); c.close()
     print("max tiles:", maxt)
