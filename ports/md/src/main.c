@@ -828,7 +828,8 @@ static void creditsScreen(bool ending)
 // ---------------- creditos finales: rodillo que sube sobre fondo negro (tras la pantalla final) ----------------
 // El plano A tiene 32 filas y se ven 28: cada linea se escribe en su fila justo antes de entrar por abajo (la fila que reutiliza
 // salio por arriba hace rato). Sube 1 px cada 2 pasos (25 px/s); con un boton pulsado va 8 veces mas rapido. Se para con
-// "THANKS FOR PLAYING!" en el centro y espera un boton.
+// "THANKS FOR PLAYING!" solo en el centro de la pantalla; a su izquierda el heroe corre sin moverse del sitio mientras sube el texto
+// y se queda quieto cuando se para. Luego espera un boton.
 typedef struct { u16 id; const char* s; u8 color; } RollLine;      // id = texto traducido (o 0xFFFF y s fijo); s = NULL e id 0xFFFF: linea en blanco
 #define RL_T(id, c) { id, NULL, c }
 #define RL_S(s, c)  { 0xFFFF, s, c }
@@ -841,7 +842,9 @@ static const RollLine ROLL[] = {
     RL_T(T_C_SOUND, C_PURPLE), RL_S("MCKLAIN", C_RED1), RL_GAP,
     RL_T(T_C_TESTING, C_PURPLE), RL_S("BLACKMORES", C_RED1), RL_S("JGONZA", C_RED1), RL_S("METR81", C_RED1), RL_S("POMEZ666", C_RED1), RL_GAP,
     RL_S("COPYRIGHT 2018 4MHZ", C_PURPLE), RL_GAP, RL_GAP, RL_GAP,
-    RL_T(T_C_MD, C_GREEN), RL_S("KAPITOSTES 2026", C_RED2), RL_GAP, RL_GAP, RL_GAP, RL_GAP,
+    RL_T(T_C_MD, C_GREEN), RL_S("KAPITOSTES 2026", C_RED2),
+    RL_GAP, RL_GAP, RL_GAP, RL_GAP, RL_GAP, RL_GAP, RL_GAP, RL_GAP,       // 15 lineas en blanco: cuando el agradecimiento llega al centro,
+    RL_GAP, RL_GAP, RL_GAP, RL_GAP, RL_GAP, RL_GAP, RL_GAP,               // todo lo anterior ya ha salido por arriba
     RL_T(T_C_THANKS, C_RED2),
 };
 #define ROLL_N (sizeof(ROLL) / sizeof(ROLL[0]))
@@ -855,9 +858,18 @@ static void creditsRoll(void)
     u16 written = 0;
     s16 sc = 0; u8 t = 0;
     VDP_setVerticalScroll(BG_A, 0);
+    // el heroe, a la izquierda de donde se parara el agradecimiento (pies en la linea del texto: y 108..115)
+    PAL_setPalette(PAL1, hero.palette->data, CPU);
+    u8 tcol = (40 - strlen(TX(T_C_THANKS))) / 2;
+    Sprite* hs = SPR_addSprite(&hero, tcol * 8 - 32, 116 - 24, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+    static const u8 WALK[4] = { 0, 1, 2, 1 };          // DSPR_PROTA_ANDAR
+    u8 wa = 0, wt = 0;
+    if (hs) { SPR_setAutoAnimation(hs, FALSE); SPR_setAnim(hs, 0); SPR_setFrame(hs, 0); }
     waitRelease();
     while (sc < stopAt)
     {
+        if (hs && ++wt >= 8) { wt = 0; wa = (wa + 1) & 3; SPR_setFrame(hs, WALK[wa]); }       // corre en el sitio
+        SPR_update();
         // escribir las lineas que estan a punto de entrar (contenido en y = 224 + i*8, fila del plano = (28 + i) & 31)
         while ((s16) written * 8 <= sc + 16)          // pasada la ultima linea se siguen limpiando filas (si no, reapareceria el principio)
         {
@@ -877,10 +889,12 @@ static void creditsRoll(void)
         if (sc > stopAt) sc = stopAt;
         VDP_setVerticalScroll(BG_A, sc);
     }
+    if (hs) { SPR_setFrame(hs, 1); SPR_update(); }    // se para: de pie
     waitRelease();
     while (!(JOY_readJoypad(JOY_1) & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START))) frameEnd();
     fxPlay(FX_MENU_ESC);
     waitRelease();
+    if (hs) { SPR_releaseSprite(hs); SPR_update(); }
     VDP_clearPlane(BG_A, TRUE);
     VDP_setVerticalScroll(BG_A, 0);
 }
