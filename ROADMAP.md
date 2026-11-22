@@ -9,7 +9,7 @@ Pantalla de carga e intro del original · título con BEST/LAST SCORE y "MD VERS
 - **Mapa en la pausa**: las 50 pantallas, las visitadas iluminadas y dónde estás (se puede generar con la navegación y `mapa operation alexandra.jpg`).
 - **Estadísticas al final**: tiempo de partida, enemigos eliminados y objetos encontrados; "mejor tiempo" en la SRAM.
 - **Continuar** al morir desde la última pantalla manteniendo los objetos (quizá solo en fácil; el original es una vida).
-- **Versión release**: cabecera y checksum de la ROM, prueba en consola NTSC y varios emuladores, README de descarga con el código (GPL).
+- **Versión release**: hecho v0.9 (cabecera, checksum, versión en el título, `release/README.txt`). Falta probar en consola NTSC y en varios emuladores.
 - **Cartucho físico**: ROM de 768 KB + SRAM en placa reproducible, con carátula y manual a partir del original.
 - Revisar las traducciones al francés con alguien nativo.
 - Afinar de oído los timbres FM con la prueba de sonido.

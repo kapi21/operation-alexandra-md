@@ -28,3 +28,8 @@ bin/
 build/
 archive/scratch/
 archive/downloads/*.zip
+
+# ROMs de release (se adjuntan a mano; el README si va al repositorio)
+release/*.bin
+release/*.md
+

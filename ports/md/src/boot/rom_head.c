@@ -9,10 +9,10 @@ const ROMHeader rom_header = {
 #else
     "SEGA MEGA DRIVE ",
 #endif
-    "(C)KAPITOSTES   ",
+    "(C)KAPI 2026.NOV",      // formato (C)XXXX AAAA.MMM
     "OPERATION ALEXANDRA - MD VERSION                ",
     "OPERATION ALEXANDRA - MD VERSION                ",
-    "GM 00000000-00",
+    "GM 00000000-09",        // -09 = version 0.9 (GAME_VERSION en main.c)
     0x000,
     "JD              ",
     0x00000000,
@@ -28,6 +28,6 @@ const ROMHeader rom_header = {
     0x00200000,
     0x0020FFFF,
     "            ",
-    "MD VERSION KAPITOSTES 2026              ",
+    "MD VERSION KAPITOSTES 2026 V0.9         ",
     "JUE             "
 };
