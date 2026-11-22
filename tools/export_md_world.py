@@ -266,7 +266,16 @@ def export_screen(n, stiles, objs=(), alias=None):
     for (oid, kind, ox, oy, w, h, cells, aux) in foot:
         sts.append((oid, kind, ox, oy, w, h, len(rest), aux))
         rest += tmap[off:off + len(cells)]; off += len(cells)
-    return pals, order, tmap[:nmap], col, sts, rest, beam
+    # MODO MD: zona de cielo nevado por columna (primera racha de tiles de nieve desde arriba): [fila superior, fila inferior + 1], 0 = sin cielo
+    sky = np.zeros((40, 2), np.uint8)
+    if n in SNOW_SCREENS:
+        for x in range(40):
+            rows = [r for r in range(28) if snowmask[r * 40 + x]]
+            if rows:
+                top = bot = rows[0]
+                while bot + 1 < 28 and snowmask[(bot + 1) * 40 + x]: bot += 1
+                sky[x] = (top, bot + 1)
+    return pals, order, tmap[:nmap], col, sts, rest, beam, sky
 
 def main():
     nums = [int(a) for a in sys.argv[1:]] or list(range(0, 51))
@@ -286,11 +295,11 @@ def main():
             "typedef struct { u8 id, kind, col, row, w, h; u16 rest; u8 aux; } StaticDef;   // kind: 0 botiquin, 1 arma, 2 objeto que se lleva, 3 generador, 4 botonera, 5 puerta, 6 texto\n"
             "typedef struct { const u32 (*tiles)[8]; u16 ntiles; const u16* map; const u16 (*pal)[16]; const u8* col;\n"
             "                 s8 nav[4]; u8 nEn; const EnemyDef* en; u8 nSt; const StaticDef* st; const u16* rest; u8 beam; } ScreenDef;   // beam: el indice 15 de PAL0/PAL1 es la tinta 8 (rayo)\n"
-            "extern const ScreenDef screens[NUM_SCREENS];\nextern const u16 snowPal[8][16];\nextern const u16 beamCol[2];\n#endif\n")
+            "extern const ScreenDef screens[NUM_SCREENS];\nextern const u16 snowPal[8][16];\nextern const u16 beamCol[2];\nextern const u8 snowSky[NUM_SCREENS][40][2];   // MODO MD: por columna, filas [arriba, abajo) del cielo nevado (0,0 = sin cielo)\n#endif\n")
     c.write('// Generado por tools/export_md_world.py\n#include "world_data.h"\n')
-    maxt = 0; counts = {}; stn = {}; beams = {}
+    maxt = 0; counts = {}; stn = {}; beams = {}; skies = {}
     for n in nums:
-        pals, order, tmap, col, sts, rest, bm_ = export_screen(n, stiles, stat.get(n, []), alias)
+        pals, order, tmap, col, sts, rest, bm_, sky_ = export_screen(n, stiles, stat.get(n, []), alias)
         counts[n] = len(order); maxt = max(maxt, len(order)); print(f"pantalla {n}: {len(order)} tiles", flush=True)
         c.write(f"static const u16 pal{n}[2][16] = {{" + ",".join("{" + ",".join(f"0x{md_word(p):04X}" for p in pp) + "}" for pp in pals) + "};\n")
         c.write(f"static const u32 til{n}[][8] = {{\n")
@@ -303,12 +312,13 @@ def main():
         if sts:
             c.write(f"static const u16 rest{n}[] = {{" + ",".join(f"0x{(g << 13) | t:04X}" for t, g in rest) + "};\n")
             c.write(f"static const StaticDef st{n}[] = {{" + ",".join("{%d,%d,%d,%d,%d,%d,%d,%d}" % q for q in sts) + "};\n")
-        stn[n] = sts; beams[n] = bm_
+        stn[n] = sts; beams[n] = bm_; skies[n] = sky_
         el = ens.get(n, [])
         if el:
             c.write(f"static const EnemyDef en{n}[] = {{" + ",".join("{%d,%d,%d,%d,%d,%d}" % e for e in el) + "};\n")
     c.write("\nconst u16 snowPal[8][16] = {" + ",".join("{" + ",".join(f"0x{md_word(p):04X}" for p in snow_pal(k)) + "}" for k in range(8)) + "};\n")
     c.write("const u16 beamCol[2] = {" + ",".join(f"0x{md_word(beam_rgb(k)):04X}" for k in (0x4E, 0x4A)) + "};      // rayo: naranja / amarillo\n")
+    c.write("const u8 snowSky[NUM_SCREENS][40][2] = {" + ",".join("{" + ",".join("{%d,%d}" % tuple(skies[k][x]) if k in skies else "{0,0}" for x in range(40)) + "}" for k in range(51)) + "};\n")
     c.write("\nconst ScreenDef screens[NUM_SCREENS] = {\n")
     for n in range(51):
         if n in nums:

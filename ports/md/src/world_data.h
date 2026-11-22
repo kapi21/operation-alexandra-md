@@ -9,4 +9,5 @@ typedef struct { const u32 (*tiles)[8]; u16 ntiles; const u16* map; const u16 (*
 extern const ScreenDef screens[NUM_SCREENS];
 extern const u16 snowPal[8][16];
 extern const u16 beamCol[2];
+extern const u8 snowSky[NUM_SCREENS][40][2];   // MODO MD: por columna, filas [arriba, abajo) del cielo nevado (0,0 = sin cielo)
 #endif

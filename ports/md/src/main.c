@@ -226,10 +226,13 @@ static void sfxShot(void) { fxPlay(longShot ? FX_DISPARO_PROTA_L : FX_DISPARO_PR
 static void sfxPick(void) { fxPlay(FX_COGER_OBJETO); }
 
 // ---------------- pantallas ----------------
-// ---------------- MODO MD: copos de nieve en dos capas (parallax) en las pantallas de nieve ----------------
-// Capa lejana: puntos pequenos lentos; capa cercana: copos mas grandes y rapidos que oscilan. Van con la paleta de sprites (blanco = 1).
-#define NFLAKES 14
-#define NFAR 8
+// ---------------- MODO MD: nieve que cae en tres capas (parallax) en las pantallas de nieve ----------------
+// Sustituye al parpadeo de tintas del original: el cielo queda quieto (tintas 2-13 a negro) y caen copos solo dentro del cielo nevado de
+// cada columna (snowSky, la zona que anima el original), no por donde anda el heroe. Capas: lejana (puntos lentos), media y cercana (copos
+// grandes, rapidos y con vaiven). Van con la paleta de sprites (blanco = 1).
+#define NFLAKES 40
+#define NFAR 16
+#define NMID 14
 static Sprite* flake[NFLAKES];
 static s16 flX[NFLAKES], flY[NFLAKES];         // posicion en 1/16 px
 static u8 flPh[NFLAKES];
@@ -239,13 +242,29 @@ static void flakesStop(void)
     for (u8 i = 0; i < NFLAKES; i++) if (flake[i]) { SPR_releaseSprite(flake[i]); flake[i] = NULL; }
     flOn = FALSE;
 }
+static bool flakeSpawn(u8 i, bool anywhere)     // columna con cielo al azar; arriba del todo o (al empezar) a cualquier altura
+{
+    for (u8 tries = 0; tries < 16; tries++)
+    {
+        u16 x = random() % 320;
+        const u8* sk = snowSky[curN][x >> 3];
+        if (sk[1] <= sk[0]) continue;
+        u16 y0 = sk[0] * 8, y1 = sk[1] * 8 - 4;
+        flX[i] = x << 4;
+        flY[i] = (anywhere ? y0 + random() % (y1 - y0) : y0 - (random() & 7)) << 4;
+        return TRUE;
+    }
+    return FALSE;
+}
 static void flakesStart(void)
 {
     for (u8 i = 0; i < NFLAKES; i++)
     {
-        flX[i] = (random() % 320) << 4; flY[i] = (48 + random() % 160) << 4; flPh[i] = random() & 63;
+        flake[i] = NULL;
+        if (!flakeSpawn(i, TRUE)) continue;
+        flPh[i] = random() & 63;
         flake[i] = SPR_addSprite(&snow, flX[i] >> 4, flY[i] >> 4, TILE_ATTR(sprPal, TRUE, FALSE, FALSE));
-        if (flake[i]) { SPR_setAutoAnimation(flake[i], FALSE); SPR_setFrame(flake[i], i < NFAR ? 1 : 0); }
+        if (flake[i]) { SPR_setAutoAnimation(flake[i], FALSE); SPR_setFrame(flake[i], i < NFAR + NMID ? 1 : 0); }
     }
     flOn = TRUE;
 }
@@ -255,12 +274,14 @@ static void flakesUpdate(void)
     for (u8 i = 0; i < NFLAKES; i++)
     {
         if (!flake[i]) continue;
-        bool far = i < NFAR;
+        u8 layer = i < NFAR ? 0 : i < NFAR + NMID ? 1 : 2;
+        static const u8 VY[3] = { 7, 13, 22 }, SW[3] = { 2, 4, 7 }, WIND[3] = { 1, 2, 3 };
         flPh[i]++;
-        flY[i] += far ? 8 : 20;                                         // 0,5 / 1,25 px por paso
-        flX[i] += (far ? 2 : 6) * (((flPh[i] >> 4) & 1) ? 1 : -1) - (far ? 1 : 3);   // viento suave hacia la izquierda y vaiven
-        if (flY[i] >= (208 << 4)) { flY[i] = 48 << 4; flX[i] = (random() % 320) << 4; }
+        flY[i] += VY[layer];                                                       // 0,4 / 0,8 / 1,4 px por paso
+        flX[i] += SW[layer] * (((flPh[i] >> 4) & 1) ? 1 : -1) - WIND[layer];      // vaiven y viento suave hacia la izquierda
         if (flX[i] < 0) flX[i] += 320 << 4;
+        const u8* sk = snowSky[curN][(flX[i] >> 7) % 40];
+        if (sk[1] <= sk[0] || (flY[i] >> 4) >= sk[1] * 8 - 4) flakeSpawn(i, FALSE);      // fuera del cielo nevado: vuelve a caer desde arriba
         SPR_setPosition(flake[i], flX[i] >> 4, flY[i] >> 4);
     }
 }
@@ -390,7 +411,7 @@ void frameEnd(void)
         if (++beamT >= 2) { beamT = 0; beamYel = !beamYel; chg = TRUE; }
         if (chg) { PAL_setColor(15, beamCol[beamYel]); PAL_setColor(16 + 15, beamCol[beamYel]); }
     }
-    if (snowOn && ++snowT >= 2)
+    if (snowOn && !opt.md && ++snowT >= 2)
     {
         snowT = 0; snowStep = (snowStep + 1) & 7;
         normPal[1] = snowPal[snowStep];
@@ -551,7 +572,14 @@ static void loadScreen(u8 n)
     snowOn = (n == 1 || n == 2 || n == 3 || n == 4 || n == 5 || n == 6 || n == 17 || n == 26); snowStep = 0; snowT = 0;
     beamOn = cur->beam; beamT = 0; beamYel = FALSE;      // la paleta exportada ya trae el naranja en el indice 15
     if (dbgScreen) dbgDraw();
-    if (opt.md && snowOn) flakesStart();                      // MODO MD: copos de nieve en dos capas
+    if (opt.md && snowOn)                                     // MODO MD: el cielo quieto (sin los copos de tinta del original) y nieve de sprites
+    {
+        static u16 calm[16];
+        for (u8 k = 0; k < 16; k++) calm[k] = (k >= 2 && k <= 13) ? 0 : normPal[1][k];
+        normPal[1] = calm;
+        PAL_setPalette(PAL1, calm, CPU);
+        flakesStart();
+    }
     VDP_setEnable(!faded);                                    // tras un fundido la pantalla se enciende en fadeIn()
 }
 
