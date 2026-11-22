@@ -56,6 +56,19 @@ T = {
     "C_TESTING": ("TESTING", "PRUEBAS", "TESTS", 14),
     "C_MD": ("MEGA DRIVE VERSION", "VERSION MEGA DRIVE", "VERSION MEGA DRIVE", 30),
     "C_THANKS": ("THANKS FOR PLAYING!", "GRACIAS POR JUGAR!", "MERCI D'AVOIR JOUÉ!", 30),
+    # presentacion de personajes antes de los creditos finales (el heroe se llama asi en el manual; los enemigos no tienen
+    # nombre oficial: son los del codigo del original, H Malos.asm)
+    "CAST": ("THE CAST", "LOS PERSONAJES", "LES PERSONNAGES", 30),
+    "N_HERO": ("MIHAIL MASHKOV", "MIHAIL MASHKOV", "MIHAIL MASHKOV", 30),
+    "N_HERO2": ("RUSSIAN ARMY OFFICER", "OFICIAL DEL EJERCITO RUSO", "OFFICIER DE L'ARMÉE RUSSE", 38),
+    "N_SLUG": ("SLUG", "BABOSA", "LIMACE", 30),
+    "N_FROG": ("FROG", "RANA", "GRENOUILLE", 30),
+    "N_CLAM": ("CLAM", "ALMEJA", "PALOURDE", 30),
+    "N_PLANT": ("PLANT", "PLANTA", "PLANTE", 30),
+    "N_CANNON": ("CANNON", "DISPARADOR", "CANON", 30),
+    "N_TURRET": ("TURRET", "TORRETA", "TOURELLE", 30),
+    "N_OCTOPUS": ("OCTOPUS", "PULPO", "PIEUVRE", 30),
+    "N_EYE": ("THE EYE", "EL OJO", "L'OEIL", 30),
     # opciones
     "O_TITLE": ("OPTIONS", "OPCIONES", "OPTIONS", 18),
     "O_LANGUAGE": ("LANGUAGE", "IDIOMA", "LANGUE", 13),

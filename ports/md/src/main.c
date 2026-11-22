@@ -563,6 +563,7 @@ static void endText(const char* s, u8 col, u8 row)          // Imprime_Texto del
 static Sprite *gPortrait = NULL;
 static bool gameOver = FALSE;      // la partida ha terminado (muerte o final): el bucle principal vuelve al titulo
 
+static void castShow(void);
 static void creditsRoll(void);
 static void endScreen(void)                // pantalla 50 + textos finales, sin HUD; con una tecla reinicia
 {
@@ -579,6 +580,7 @@ static void endScreen(void)                // pantalla 50 + textos finales, sin 
 #endif
     while (JOY_readJoypad(JOY_1) & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START)) frameEnd();
     while (!(JOY_readJoypad(JOY_1) & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START))) frameEnd();
+    castShow();                            // presentacion de personajes
     creditsRoll();                         // creditos finales (rodillo)
     gameOver = TRUE;
 }
@@ -825,6 +827,86 @@ static void creditsScreen(bool ending)
     waitRelease();
 }
 
+// ---------------- presentacion de personajes (como los finales de las recreativas), antes del rodillo de creditos ----------------
+// Fondo negro; cada personaje en el centro con su animacion, su nombre debajo y ~3 s en pantalla (un boton pasa al siguiente).
+// Los sprites van en PAL1 con la paleta compartida de sprites; el ojo del jefe es un decorado: se copia de la pantalla 41 con sus paletas.
+typedef struct { const SpriteDefinition* def; u8 anim; u8 nf; u8 seq[8]; u8 speed; u16 name, sub; } CastMember;
+static const CastMember CAST[] = {
+    { &hero,       0, 4, { 0, 1, 2, 1 },             8, T_N_HERO,    T_N_HERO2 },
+    { &babosa,     0, 2, { 0, 1 },                   12, T_N_SLUG,    0xFFFF },
+    { &rana,       0, 4, { 0, 1, 0, 2 },             8, T_N_FROG,    0xFFFF },
+    { &almeja,     0, 8, { 3, 2, 1, 0, 0, 0, 1, 2 }, 10, T_N_CLAM,    0xFFFF },
+    { &planta,     0, 8, { 0, 1, 2, 3, 3, 2, 2, 1 }, 10, T_N_PLANT,   0xFFFF },
+    { &disparador, 0, 4, { 0, 1, 2, 3 },             6, T_N_CANNON,  0xFFFF },
+    { &torreta,    0, 3, { 0, 1, 2 },                10, T_N_TURRET,  0xFFFF },
+    { &pulpo,      0, 6, { 0, 1, 2, 3, 4, 5 },       6, T_N_OCTOPUS, 0xFFFF },
+};
+#define CAST_N (sizeof(CAST) / sizeof(CAST[0]))
+#define CAST_STEPS 150          // ~3 s por personaje
+static bool castWait(void)      // un paso; TRUE si se ha pulsado un boton (pasar al siguiente)
+{
+    static u16 prev = 0xFFFF;
+    frameEnd();
+    u16 j = JOY_readJoypad(JOY_1), e = j & ~prev; prev = j;
+    return (e & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START)) != 0;
+}
+static void castShow(void)
+{
+    soundStop();
+    titleGfx();
+    VDP_clearPlane(BG_B, TRUE);                     // fondo negro
+    PAL_setPalette(PAL1, hero.palette->data, CPU);
+    songPlay(&song_menu);
+    titleCenter(TX(T_CAST), 4, C_GREEN);
+    waitRelease();
+    for (u8 i = 0; i < CAST_N; i++)
+    {
+        const CastMember* c = &CAST[i];
+        bool big = (c->def == &hero);
+        s16 x = big ? 160 - 12 : 160 - 8, y = big ? 88 : (c->def == &pulpo) ? 80 : 96;     // todos con los pies en la linea 112, sobre el nombre
+        Sprite* sp = SPR_addSprite(c->def, x, y, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+        Sprite* ft = (c->def == &pulpo) ? SPR_addSprite(&pulpo_aba, x, y + 16, TILE_ATTR(PAL1, TRUE, FALSE, FALSE)) : NULL;
+        if (sp) { SPR_setAutoAnimation(sp, FALSE); SPR_setAnim(sp, c->anim); SPR_setFrame(sp, c->seq[0]); }
+        if (ft) SPR_setAutoAnimation(ft, FALSE);
+        titleCenter(TX(c->name), 16, C_RED2);
+        if (c->sub != 0xFFFF) titleCenter(TX(c->sub), 18, C_PURPLE);
+        u8 k = 0, t = 0;
+        for (u16 f = 0; f < CAST_STEPS; f++)
+        {
+            if (++t >= c->speed) { t = 0; k = (k + 1) % c->nf; if (sp) SPR_setFrame(sp, c->seq[k]); if (ft) SPR_setFrame(ft, k % 6); }
+            SPR_update();
+            if (castWait()) break;
+        }
+        if (sp) SPR_releaseSprite(sp);
+        if (ft) SPR_releaseSprite(ft);
+        SPR_update();
+        titleRow(16); titleRow(18);
+    }
+    // el jefe: el ojo es un decorado de la pantalla 41 (StaticDef kind 9); se copia con sus tiles y paletas
+    const ScreenDef* s41 = &screens[41];
+    for (u8 k = 0; k < s41->nSt; k++)
+    {
+        const StaticDef* b = &s41->st[k];
+        if (b->kind != 9) continue;
+        frameEnd();
+        PAL_setPalette(PAL0, s41->pal[0], CPU); PAL_setPalette(PAL1, s41->pal[1], CPU);
+        VDP_loadTileData((const u32*) s41->tiles, BG_TILE_BASE, s41->ntiles, DMA);
+        u8 c0 = 20 - b->w / 2, r0 = 15 - b->h;
+        for (u8 r = 0; r < b->h; r++)
+            for (u8 c = 0; c < b->w; c++)
+            {
+                u16 e = s41->map[(b->row + r) * 40 + b->col + c];
+                VDP_setTileMapXY(BG_B, (e & 0xE000) | (BG_TILE_BASE + (e & 0x1FFF)), c0 + c, r0 + r);
+            }
+        titleCenter(TX(T_N_EYE), 16, C_RED2);
+        for (u16 f = 0; f < CAST_STEPS; f++) if (castWait()) break;
+        titleRow(16);
+        VDP_clearPlane(BG_B, TRUE);
+        break;
+    }
+    titleRow(4);
+}
+
 // ---------------- creditos finales: rodillo que sube sobre fondo negro (tras la pantalla final) ----------------
 // El plano A tiene 32 filas y se ven 28: cada linea se escribe en su fila justo antes de entrar por abajo (la fila que reutiliza
 // salio por arriba hace rato). Sube 1 px cada 2 pasos (25 px/s); con un boton pulsado va 8 veces mas rapido. Se para con
@@ -848,12 +930,10 @@ static const RollLine ROLL[] = {
     RL_T(T_C_THANKS, C_RED2),
 };
 #define ROLL_N (sizeof(ROLL) / sizeof(ROLL[0]))
-static void creditsRoll(void)
+static void creditsRoll(void)              // va tras castShow: la musica del menu ya suena
 {
-    soundStop();
     titleGfx();
     VDP_clearPlane(BG_B, TRUE);                    // fondo negro (color de fondo = PAL0[0])
-    songPlay(&song_menu);
     const s16 stopAt = 224 + (ROLL_N - 1) * 8 - 108;   // la ultima linea queda en la linea 108 (centro)
     u16 written = 0;
     s16 sc = 0; u8 t = 0;
@@ -1052,6 +1132,7 @@ static void titleScreen(void)
     creditsScreen(FALSE);
 #endif
 #ifdef TEST_ROLL
+    castShow();
     creditsRoll();              // prueba: creditos finales
 #endif
     titleDraw(sel);
