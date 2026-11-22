@@ -13,7 +13,7 @@ Mundo de 50 pantallas*, héroe*, disparo*, todos los enemigos* (babosa, ranas, a
 ## Revision de codigo (22-nov), pendiente
 - 50/60 Hz: HECHO (22-nov, sin probar en consola): logica a 50 pasos/s tambien en NTSC; temporizadores con los valores del original.
 - Proyecto en git (rama main, commit por cada ROM confirmada en consola).
-- `loadScreen` lento (1120 `VDP_setTileMapXY` + tiles por CPU): usar `VDP_setTileMapDataRectEx` + DMA.
+- `loadScreen` rapido: HECHO (22-nov, sin probar en consola): 5,5 -> 0,8 fotogramas por pantalla.
 - Limpiar restos (SYS_disableInts en hudPut/restoreStatic/titleText, `hintN`, `sfxUpdate`, comentarios viejos); comprobar NULL de `SPR_addSprite`; textos a tabla por idioma; partir main.c; poner el proyecto en git.
 - Animacion de la planta: PSEQ tiene 26 valores para 30 pasos (comprobar con el ASM).
 

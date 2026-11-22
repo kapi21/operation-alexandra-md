@@ -586,12 +586,10 @@ static void loadScreen(u8 n)
     cur = &screens[n]; curN = n; suppressed = 0;
     PAL_setPalette(PAL0, cur->pal[0], CPU);
     PAL_setPalette(PAL1, cur->pal[1], CPU);
-    VDP_loadTileData((const u32*) cur->tiles, BG_TILE_BASE, cur->ntiles, CPU);
-    for (u16 i = 0; i < 40 * 28; i++)
-    {
-        u16 e = cur->map[i];
-        VDP_setTileMapXY(BG_B, (e & 0xE000) | (BG_TILE_BASE + (e & 0x1FFF)), i % 40, i / 40);
-    }
+    // tiles por DMA desde la ROM (datos const: la DMA lee directamente de ahi) y el mapa fila a fila con autoincremento
+    // (antes 1120 VDP_setTileMapXY sueltos: ~5,5 fotogramas por pantalla)
+    VDP_loadTileData((const u32*) cur->tiles, BG_TILE_BASE, cur->ntiles, DMA);
+    VDP_setTileMapDataRectEx(BG_B, cur->map, BG_TILE_BASE, 0, 0, 40, 28, 40, CPU);
     for (u8 i = 0; i < cur->nSt; i++)
         if (taken & (1UL << cur->st[i].id)) restoreStatic(&cur->st[i]);
     for (u8 i = 0; i < cur->nEn && i < MAX_ENEMIES; i++) spawnEnemy(i);
@@ -953,6 +951,16 @@ int main(bool hardReset)
     PAL_setPalette(PAL2, hero.palette->data, DMA);
     hudInit();
     loadScreen(18);     // PANTALLA_INICIO del original
+#ifdef TEST_LOADTIME
+    {   // mide lo que tarda loadScreen: carga las 49 pantallas de juego y muestra los vblanks totales (x100 / 49 = media por pantalla)
+        u32 t0 = vtimer;
+        for (u8 n = 1; n <= 49; n++) loadScreen(n);
+        u32 dt = vtimer - t0; char b[12];
+        loadScreen(18);
+        intToStr(dt, b, 1); VDP_drawText("LOAD49:", 1, 27); VDP_drawText(b, 9, 27);
+        for (;;) frameEnd();
+    }
+#endif
 
     s16 x = 16, y = 136;          // inicio: a la izquierda del todo, bajo el grafico amarillo y negro y sobre el bloque de hielo
     bool flip = FALSE, onGround = FALSE, jumping = FALSE, jumpHeld = FALSE;
