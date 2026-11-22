@@ -8,6 +8,11 @@ Pantalla de carga e intro del original · título con BEST/LAST SCORE y "MD VERS
 ## 1. Hecho el 22-nov (falta probar en consola)
 - Textos en inglés, español y francés; menú del título (START GAME / OPTIONS / CREDITS); opciones (idioma, volúmenes, dificultad, botones, arriba = salto, prueba de sonido, ver intro, borrar récord) guardadas en SRAM; créditos (al final del juego: presentación de personajes y rodillo con el héroe corriendo); modo desarrollador con ↑↑↓↓←→←→BA; la intro se repite tras 30 s en el título.
 
+## Sonido (pedido el 22-nov)
+- **Disparo del héroe**: sustituir `FX_disparo_prota` (y el largo) por un sonido que suene más a disparo de arma (golpe seco de ruido con ataque fuerte y cola corta, quizá con un "chasquido" FM grave), como se hizo con las explosiones (`synth_*` en `export_md_sound.py`).
+- **Puerta automática**: sustituir `FX_abre_puerta` por un sonido de puerta mecánica/neumática (zumbido de motor que sube + golpe al final), sincronizado con la apertura tile a tile de `openDoor`.
+- Probar varias versiones con la prueba de sonido y elegir de oído en la consola.
+
 ## Ideas para después (propuestas el 22-nov, por orden de interés)
 - **Mapa en la pausa**: las 50 pantallas, las visitadas iluminadas y dónde estás (se puede generar con la navegación y `mapa operation alexandra.jpg`).
 - **Estadísticas al final**: tiempo de partida, enemigos eliminados y objetos encontrados; "mejor tiempo" en la SRAM.
