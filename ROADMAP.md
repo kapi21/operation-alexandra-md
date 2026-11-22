@@ -3,10 +3,7 @@
 Revisado el 2026-11-22. El detalle técnico está en [HANDOFF.md](HANDOFF.md).
 
 ## Hecho y confirmado en consola
-Pantalla de carga e intro del original · título con BEST/LAST SCORE y "MD VERSION KAPITOSTES 2026" · 50 pantallas con su navegación · héroe, salto, disparo corto/largo en 3 direcciones · todos los enemigos (babosa, ranas, almejas, disparador, planta, torretas, pulpos, bombona) · objetos, puertas y sus cadenas (gasolina, válvula, bombona) · textos del protagonista · luz, nieve y rayo · tiles mortales · jefe y pantalla final · muerte y GAME OVER · pausa como el original · puntuación máxima en SRAM · música y efectos en FM · ritmo de 50 Hz en PAL y NTSC · cambio de pantalla rápido.
-
-## 1. Hecho el 22-nov (falta probar en consola)
-- Textos en inglés, español y francés; menú del título (START GAME / OPTIONS / CREDITS); opciones (idioma, volúmenes, dificultad, botones, arriba = salto, prueba de sonido, ver intro, borrar récord) guardadas en SRAM; créditos (al final del juego: presentación de personajes y rodillo con el héroe corriendo); modo desarrollador con ↑↑↓↓←→←→BA; la intro se repite tras 30 s en el título.
+Pantalla de carga e intro del original · título con BEST/LAST SCORE y "MD VERSION KAPITOSTES 2026" · 50 pantallas con su navegación · héroe, salto, disparo corto/largo en 3 direcciones · todos los enemigos (babosa, ranas, almejas, disparador, planta, torretas, pulpos, bombona) · objetos, puertas y sus cadenas (gasolina, válvula, bombona) · textos del protagonista · luz, nieve y rayo · tiles mortales · jefe y pantalla final · muerte y GAME OVER · pausa como el original · puntuación máxima en SRAM · música y efectos en FM · ritmo de 50 Hz en PAL y NTSC · cambio de pantalla rápido · textos en inglés, español y francés · menú del título, opciones guardadas en SRAM y créditos · presentación de personajes y rodillo final · modo desarrollador · MODO MD (fundidos, penumbra con sombra del VDP, nieve de copos en tres capas).
 
 ## Sonido (pedido el 22-nov)
 - **Disparo del héroe**: sustituir `FX_disparo_prota` (y el largo) por un sonido que suene más a disparo de arma (golpe seco de ruido con ataque fuerte y cola corta, quizá con un "chasquido" FM grave), como se hizo con las explosiones (`synth_*` en `export_md_sound.py`).
