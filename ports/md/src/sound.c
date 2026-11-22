@@ -7,6 +7,14 @@
 // prerenderizados a 50 Hz. Aqui la HInt (cada 48 lineas, justo bajo el HUD) los reproduce a 50 Hz reales en PAL y en NTSC con un acumulador.
 // Musica: canales FM 1-3; efectos: canales FM 4-5 (no cortan la musica); el ruido de ambos va al canal 3 del PSG.
 static const SongDef* sSong = NULL;
+static volatile u8 vMusic = 7, vFx = 7;          // volumen 0..7 (opciones): cada paso baja ~3 dB, 0 = sin sonido
+static u8 attNoise(u8 nz, u8 v)                  // ruido PSG con el volumen aplicado (atenuacion 15 = callado)
+{
+    if ((nz >> 4) == 15) return nz;
+    if (v == 0) return 0xF0;
+    u8 a = (nz >> 4) + (7 - v) * 2;
+    return (a > 15 ? 15 : a) << 4 | (nz & 15);
+}
 static const u8* volatile sClick = NULL;      // intro: datos del canal 1 para este fotograma de la pelicula (3 bytes)
 static u16 sPos = 0;
 static const SongDef* sSongReq = NULL;          // cancion pedida: la carga soundTick (el YM solo se toca desde la HInt)
@@ -98,6 +106,7 @@ static void soundTick(void)          // un paso de 50 Hz (lo llama la HInt con u
         {
             const u8* f = (c == 0 && sClick) ? sClick : m + c * 3;         // intro: el canal 1 lo marcan los chasquidos del dialogo
             u16 fr = f[0] | (f[1] << 8); u8 tl = f[2] & 0x7F; bool retrig = (f[2] & 0x80) != 0;
+            if (tl != 127) tl = (vMusic == 0) ? 127 : (tl + (7 - vMusic) * 4 > 126 ? 126 : tl + (7 - vMusic) * 4);    // volumen de la musica (opciones)
             const FmPatch* p = &fmPatches[sSong->patch[c]];
             if (tl == 127)
             {
@@ -116,19 +125,20 @@ static void soundTick(void)          // un paso de 50 Hz (lo llama la HInt con u
                 YM2612_writeReg(0, 0x28, 0xF0 | c); mKeyed[c] = TRUE;
             }
         }
-    if (m) nz = m[9];
+    if (m) nz = attNoise(m[9], vMusic);
     // --- efectos (FM + ruido PSG) ---
     for (u8 c = 0; c < 2; c++)
     {
         if (!fmFx[c]) continue;
         const u8* f = fmFx[c]->data + (u32)fmPos[c] * 4;
         u16 fr = f[0] | (f[1] << 8); u8 tl = f[2];
+        if (tl != 127) tl = (vFx == 0) ? 127 : (tl + (7 - vFx) * 4 > 126 ? 126 : tl + (7 - vFx) * 4);           // volumen de los efectos (opciones)
         const FmPatch* p = &fmPatches[fmPat[c]];
         YM2612_writeReg(1, 0xA4 + c, fr >> 8); YM2612_writeReg(1, 0xA0 + c, fr & 255);
         u16 t2 = p->op[1][1] + tl, t4 = p->op[3][1] + tl;
         YM2612_writeReg(1, 0x40 + 8 + c, t2 > 127 ? 127 : t2); YM2612_writeReg(1, 0x40 + 12 + c, t4 > 127 ? 127 : t4);
         if (!fmKeyOn[c]) { YM2612_writeReg(0, 0x28, 0xF4 + c); fmKeyOn[c] = TRUE; }
-        if ((f[3] >> 4) != 0xF) nz = f[3];
+        if ((f[3] >> 4) != 0xF && vFx) nz = attNoise(f[3], vFx);
         if (++fmPos[c] >= fmFx[c]->frames) { YM2612_writeReg(0, 0x28, 0x04 + c); fmFx[c] = NULL; }
     }
     if (!bus) Z80_releaseBus();
@@ -162,3 +172,4 @@ void soundInit(void)
 }
 
 void soundClick(const u8* f3) { sClick = f3; }
+void soundVolume(u8 music, u8 fx) { vMusic = music > 7 ? 7 : music; vFx = fx > 7 ? 7 : fx; }

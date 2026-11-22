@@ -11,10 +11,11 @@ import mdgfx
 import export_md_hud as h
 
 LUTS = (34, 35, 36, 37)                     # verde, morado, rojo1, rojo2
-CHARS = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:"
+CHARS = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:.,!?'-/[]=" + h.EXTRA      # las letras extra (Ñ, acentos) son los codigos 96.. de los textos
 
 def main():
     glyphs = {(l, c): h.glyph_rgb(c, l) for l in LUTS for c in CHARS}
+    glyphs[('tri', '>')] = h.tile_rgb(64)                                   # triangulo de los menus (como en la pausa)
     px = np.concatenate([g.reshape(-1, 3) for g in glyphs.values()]).astype(np.float32)
     snapped = mdgfx.snap_md(px)
     uniq = np.unique(snapped, axis=0)
@@ -42,7 +43,9 @@ def main():
         f.write("#ifndef TITLE_DATA_H\n#define TITLE_DATA_H\n#include <genesis.h>\n"
                 f"#define TITLE_NTILES {len(tiles)}\n#define TITLE_NCHARS {len(CHARS)}\n"
                 "extern const u16 title_pal[16];\nextern const u32 title_tiles[][8];\n"
-                "extern const u16 title_font[4][TITLE_NCHARS];   // [color: 0 verde, 1 morado, 2 rojo1, 3 rojo2][indice en \" A-Z0-9:\"]\n#endif\n")
+                "extern const u16 title_font[4][TITLE_NCHARS];   // [color: 0 verde, 1 morado, 2 rojo1, 3 rojo2][indice del caracter: title_cmap]\n"
+                "extern const u8 title_cmap[128];                // codigo del texto -> indice en title_font (0xFF = no existe)\n"
+                "extern const u16 title_tri;                      // tile del triangulo de los menus\n#endif\n")
     with open("ports/md/src/title_data.c", "w") as f:
         f.write('// Generado por tools/export_md_title.py\n#include "title_data.h"\n')
         f.write("const u16 title_pal[16] = {" + ",".join(f"0x{word(c):04X}" for c in pal) + "};\n")
@@ -54,6 +57,10 @@ def main():
         for l in LUTS:
             f.write("  {" + ",".join(str(tmap[(l, c)]) for c in CHARS) + "},\n")
         f.write("};\n")
+        cmap = [0xFF] * 128
+        for i, c in enumerate(CHARS): cmap[h.FONT_CODES.index(c) + 32] = i
+        f.write("const u8 title_cmap[128] = {" + ",".join(map(str, cmap)) + "};\n")
+        f.write(f"const u16 title_tri = {tmap[('tri', '>')]};\n")
 
 if __name__ == "__main__":
     main()

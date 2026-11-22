@@ -15,9 +15,42 @@ TS1 = open("operation-alexandra/project/vs 1/tileset1.bin", "rb").read()
 PENS = np.array([(0, 0, 0) if i < 2 else CPC_HW[k] for i, k in enumerate(bm.PALETA0)], np.uint8)  # pen0 y pen1 = negro
 def raw(t): return bm.decode_cpc_tile(TS1[t*16:(t+1)*16])
 def tile_rgb(t): return PENS[raw(t)]
+# Letras que no tiene la fuente del original (para los idiomas). Codigo en los textos: 96 + posicion (los genera tools/export_md_texts.py).
+EXTRA = "ÑÉÈÀÇÊÔÎ"
+FONT_CODES = [chr(c) for c in range(32, 96)] + list(EXTRA)          # codigo 32..103 -> caracter
+ACCENT = {'´': [0, 0, 0, 0, 1, 1, 0, 0], '`': [1, 1, 0, 0, 0, 0, 0, 0], '^': [1, 1, 0, 0, 1, 1, 0, 0], '~': [1, 1, 1, 1, 1, 1, 0, 0]}
+def glyph_mask(ch):
+    """Mascara 8x8 (True = trazo). Las letras con acento: la letra se comprime de 6 a 5 filas (se quita una fila repetida del medio) y
+    baja a las filas 2-6; el acento va en la fila 0 y la 1 queda de aire. La Ç lleva la cedilla en las filas 6-7, que la fuente deja libres."""
+    if ch in EXTRA:
+        base, acc = {'Ñ': ('N', '~'), 'É': ('E', '´'), 'È': ('E', '`'), 'À': ('A', '`'), 'Ç': ('C', None), 'Ê': ('E', '^'), 'Ô': ('O', '^'), 'Î': ('I', '^')}[ch]
+        m = glyph_mask(base)
+        if acc is None:
+            m = m.copy(); m[6, 2:4] = True; m[7, 0:2] = True
+            return m
+        rows = [m[r] for r in range(6)]
+        drop = 4 if (rows[4] == rows[3]).all() or (rows[4] == rows[5]).all() else 3
+        rows = [r for i, r in enumerate(rows) if i != drop]
+        out = np.zeros((8, 8), bool)
+        out[0] = np.array(ACCENT[acc], bool)
+        for i, r in enumerate(rows): out[2 + i] = r
+        return out
+    if ch == '/':                     # la fuente del original no tiene '/' ni '=' dibujados
+        m = np.zeros((8, 8), bool); m[0:2, 4:6] = True; m[2:4, 2:4] = True; m[4:6, 0:2] = True
+        return m
+    if ch == '=':
+        m = np.zeros((8, 8), bool); m[1, 0:6] = True; m[4, 0:6] = True
+        return m
+    if ch in '[]':                    # barras de volumen de las opciones: '[' = cuadro lleno, ']' = cuadro vacio (3x6 como las letras)
+        m = np.zeros((8, 8), bool); m[0:6, 0:6] = True
+        if ch == ']': m[1:5, 2:4] = False
+        return m
+    return raw(ord(ch) if ch != ' ' else 0) == 0 if ch != ' ' else np.zeros((8, 8), bool)
 def glyph_rgb(ch, lut):
-    g, l = raw(ord(ch) if ch != ' ' else 0), raw(lut)
-    return PENS[np.where(g == 0, l, g)] if ch != ' ' else PENS[g]
+    l = raw(lut)
+    if ch == ' ': return PENS[raw(0)]
+    m = glyph_mask(ch)
+    return PENS[np.where(m, l, 1)]
 
 PANEL = {
     "izq":     [(1,2),(6,0),(7,0),(8,0),(9,2)],
@@ -56,11 +89,11 @@ def main():
            "dig_red": [glyph_rgb(str(d), LUT_RED) for d in range(10)],
            "gameover": [glyph_rgb(ch, LUT_PUR) for ch in "GAME OVER"]}
     # fuente de los textos del protagonista (glifo + degradado COLOR_ROJO2 = tile LUT 37), ASCII 32..95, y triangulo de "pulsa una tecla"
-    dyn["font"] = [glyph_rgb(chr(c), 37) for c in range(32, 96)]
+    dyn["font"] = [glyph_rgb(c, 37) for c in FONT_CODES]
     dyn["tri"] = [tile_rgb(64)]
     # menu de pausa (Pinta_HUD_Input_Fin): PAUSE en COLOR_MORADO (35), opcion elegida COLOR_ROJO2 (37 = hud_font), la otra COLOR_ROJO1 (36); A..Z
-    dyn["font_pur"] = [glyph_rgb(chr(c), LUT_PUR) for c in range(65, 91)]
-    dyn["font_r1"] = [glyph_rgb(chr(c), LUT_RED) for c in range(65, 91)]
+    dyn["font_pur"] = [glyph_rgb(c, LUT_PUR) for c in FONT_CODES]
+    dyn["font_r1"] = [glyph_rgb(c, LUT_RED) for c in FONT_CODES]
     # iconos de objeto que se lleva (cuadro libre del HUD: fila 1, col 36; stiles 2x2 del tileset1)
     import build_map as bmap, export_md_world as ew
     stl = bmap.parse_stiles(ew.BASE + "stiles-new1.asm"); ali = ew.stile_aliases(ew.BASE + "stiles-new1.asm")
@@ -104,9 +137,9 @@ def main():
         return (lv[2] << 9) | (lv[1] << 5) | (lv[0] << 1)
     with open("ports/md/src/hud_data.h", "w") as f:
         f.write("#ifndef HUD_DATA_H\n#define HUD_DATA_H\n#include <genesis.h>\n"
-                f"#define HUD_NTILES {len(tiles)}\n#define HUD_COLS {COLS}\n#define HUD_ROWS {ROWS}\n"
+                f"#define HUD_NCHARS {len(FONT_CODES)}\n#define HUD_NTILES {len(tiles)}\n#define HUD_COLS {COLS}\n#define HUD_ROWS {ROWS}\n"
                 "extern const u16 hud_pal[16];\nextern const u32 hud_tiles[][8];\nextern const u16 hud_map[HUD_COLS*HUD_ROWS];\n"
-                "extern const u16 hud_bar_top[3], hud_bar_bot[3], hud_empty[2], hud_dig_pur[10], hud_dig_red[10], hud_gameover[9], hud_icon_lata[4], hud_icon_valvula[4], hud_font[64], hud_tri[1], hud_font_pur[26], hud_font_r1[26];\n#endif\n")
+                "extern const u16 hud_bar_top[3], hud_bar_bot[3], hud_empty[2], hud_dig_pur[10], hud_dig_red[10], hud_gameover[9], hud_icon_lata[4], hud_icon_valvula[4], hud_font[HUD_NCHARS], hud_tri[1], hud_font_pur[HUD_NCHARS], hud_font_r1[HUD_NCHARS];   // fuentes: indice = codigo - 32 (ASCII 32..95 y 96.. = letras extra, ver export_md_texts.py)\n#endif\n")
     with open("ports/md/src/hud_data.c", "w") as f:
         f.write('// Generado por tools/export_md_hud.py\n#include "hud_data.h"\n')
         f.write("const u16 hud_pal[16] = {" + ",".join(f"0x{word(c):04X}" for c in pal) + "};\n")

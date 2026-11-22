@@ -10,5 +10,6 @@ void soundInit(void);                    // PSG, YM2612 y la HInt que lleva el s
 void fxPlay(u8 id);                      // encola un efecto (el YM solo se toca desde la HInt)
 void songPlay(const SongDef* sg);
 void soundStop(void);
+void soundVolume(u8 music, u8 fx);        // 0..7 (opciones)
 void soundClick(const u8* f3);           // intro: canal FM 1 con los chasquidos del fotograma actual (NULL = la cancion)
 #endif

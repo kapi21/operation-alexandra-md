@@ -7,6 +7,8 @@
 #include "sound.h"
 #include "intro.h"
 #include "game.h"
+#include "lang_data.h"
+#include "intro_data.h"
 
 // Hitbox del heroe dentro del sprite de 24x24 (margen lateral como el original)
 #define HB_L      4
@@ -29,6 +31,19 @@ static bool bossOn = FALSE, bossDying = FALSE;   // jefe (pantalla 41): torretas
 static u8 bossHp = 30, bossFlashT = 0;
 static u32 taken = 0;            // bit = ID del objeto (TABLA_OBJETOS del original, pero 1 = ya cogido/usado/abierto)
 static u32 suppressed = 0;       // IDs desactivados hasta recargar la pantalla (texto sin desactivar del original)
+
+// ---------------- opciones (menu del titulo; se guardan en la SRAM) ----------------
+typedef struct { u8 lang, music, sfx, diff, swap, upjump; } Options;    // diff: 0 facil, 1 normal (el original), 2 dificil; swap: B dispara y A salta
+static Options opt = { LANG_EN, 7, 7, 1, 0, 1 };
+#if defined(TEST_SCREEN) || defined(TEST_INPUT) || defined(TEST_DBG)
+static bool devMode = TRUE;       // los builds de prueba usan las teclas de depuracion
+#else
+static bool devMode = FALSE;      // modo desarrollador: arriba arriba abajo abajo izq der izq der B A en el titulo
+#endif
+#define TX(id) texts[opt.lang][id]
+#define TEXTO(n) (T_TEXTO1 + ((n) - 1) * 3)          // TEXTO_n del original: 3 lineas
+static const u8 INVULN_BY_DIFF[3] = { 120, 60, 40 };   // pasos de invulnerabilidad tras una herida (normal = INTERVALO_INVULNERABLE)
+static const s16 EBSPEED_BY_DIFF[3] = { 384, 512, 768 };   // velocidad de las balas enemigas (1/256 px por fotograma): 1,5 / 2 / 3
 #define PLAY_TOP     48          // orig y=40 (+8): inicio de la zona de juego bajo la HUD
 #define PLAY_BOTTOM  208         // orig y=200 (+8)
 
@@ -88,7 +103,6 @@ static bool solidRow(s16 py, s16 x0, s16 x1)
 #define MAX_ENEMIES   6
 #define MAX_EBULLETS  3        // DISPARO2..4 del original (disparos enemigos)
 #define ENEMY_HP      3
-#define EBULLET_SPEED 2        // px por frame (el original dispara en linea recta hacia el heroe; ajustable)
 #define EN_BABOSA     0
 #define EN_RANA       1        // rana corredora: como la babosa pero invulnerable y con giros al azar
 #define EN_ALMEJA     2        // almeja facil: se abre, dispara y solo es vulnerable abierta
@@ -160,7 +174,6 @@ static const u8 EXSEQ[7] = { 0, 0, 1, 2, 3, 4, 5 };
 
 // ---------------- HUD (original: tileset1 + supertiles hud_*, plano A, PAL3) ----------------
 #define HP_MAX        10
-#define INVULN_FRAMES 60
 #define HUD_TILE_BASE TILE_USER_INDEX
 #define BG_TILE_BASE  (TILE_USER_INDEX + HUD_NTILES)
 #ifdef TEST_LONGSHOT
@@ -253,7 +266,7 @@ static bool ebAimed(s16 sx, s16 sy, s16 hx, s16 hy)
     s32 dx = (s32)(hx + 12) - sx, dy = (s32)(hy + 12) - sy;
     s32 ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;
     s32 dist = (ax > ay ? ax : ay) + (ax > ay ? ay : ax) / 2; if (dist < 1) dist = 1;      // modulo aproximado
-    eb->vx = dx * EBULLET_SPEED * 256 / dist; eb->vy = dy * EBULLET_SPEED * 256 / dist;
+    eb->vx = dx * EBSPEED_BY_DIFF[opt.diff] / dist; eb->vy = dy * EBSPEED_BY_DIFF[opt.diff] / dist;      // dificultad: velocidad de las balas
     return TRUE;
 }
 
@@ -453,15 +466,6 @@ static void loadScreen(u8 n)
 // ---------------- textos del protagonista (original: Pinta_HUD_Texto + Espera_HUD_Tecla) ----------------
 // El texto sustituye la zona central del HUD (cols 5..38) por el panel de relleno, escribe 3 lineas letra a letra
 // (2 frames por letra, 25 tras . : , ! ?) con un chasquido por letra, y espera a que se pulse una tecla (triangulo parpadeante).
-static const char* const TEXTO_1[3] = { "IT LOOKS LIKE AN OLD ABANDONED", "NAZI BASE, AND WHATEVER HAPPENS", "HERE DOES NOT SEEM NICE." };
-static const char* const TEXTO_2[3] = { "THIS SECURITY DOOR WORKS BY", "ELECTRONIC OPENING, BUT IT SEEMS", "THE BASE IS RUNNING OUT OF POWER." };
-static const char* const TEXTO_3[3] = { "THIS ENGINE HAS A BROKEN VALVE.", "MAYBE IN THE COMMUNICATIONS ROOM", "I CAN FIND A SPARE." };
-static const char* const TEXTO_4[3] = { "I'M NOT SURE HOW TO OPEN THIS", "DOOR. MAYBE IF I COULD DESTROY", "THE OPENING ENGINE." };
-static const char* const TEXTO_5[3] = { "HOLY GOD! I THINK I'VE REACHED THE", "COMMAND CENTER OF THESE CREATURES.", "I FEEL THE GELID LOOK OF HIS EYE." };
-static const char* const TEXTO_6[3] = { "I CAN NOT LET THESE HORRORS GET", "OUT OF HERE. I HAVE TO PUT AN END", "TO ALL THIS HERE AND NOW." };
-static const char* const TEXTO_7[3] = { "THIS IS THE END, BUT I LEAVE THIS", "WORLD WITH THE SATISFACTION OF", "HAVING SENT ALL THIS TO THE HELL." };
-static const char* const* const TEXTOS[] = { NULL, TEXTO_1, TEXTO_2, TEXTO_3, TEXTO_4 };      // indice = numero de TEXTO_n
-
 static void waitFrames(u8 n) { while (n--) frameEnd(); }
 
 static void hudPanel(bool fill)         // fill: panel liso de texto; si no, restaura los marcos originales (cols 5..38)
@@ -472,12 +476,12 @@ static void hudPanel(bool fill)         // fill: panel liso de texto; si no, res
     if (!fill) { if (dbgScreen) dbgDraw(); if (god) godDraw(); }     // el marco original las borra: volver a pintar las marcas de depuracion
 }
 
-static void showText(const char* const* lines)
+static void showText(u16 id)               // id = TEXTO(n): 3 lineas del idioma elegido
 {
     hudPanel(TRUE);
     for (u8 l = 0; l < 3; l++)
     {
-        const char* s = lines[l];
+        const char* s = TX(id + l);
         for (u8 i = 0; s[i]; i++)
         {
             char ch = s[i];
@@ -559,16 +563,14 @@ static void endText(const char* s, u8 col, u8 row)          // Imprime_Texto del
 static Sprite *gPortrait = NULL;
 static bool gameOver = FALSE;      // la partida ha terminado (muerte o final): el bucle principal vuelve al titulo
 
+static void creditsScreen(bool ending);
 static void endScreen(void)                // pantalla 50 + textos finales, sin HUD; con una tecla reinicia
 {
     SPR_setVisibility(gHeroSpr, HIDDEN); SPR_setVisibility(gPortrait, HIDDEN);
     loadScreen(50);
     VDP_clearPlane(BG_A, TRUE);        // fuera el HUD (el logo queda libre)
-    endText("YOU HAVE MANAGED TO PUT AN END", 5, 13);
-    endText("TO A TERRIBLE THREAT", 10, 14);
-    endText("BY GIVING YOUR OWN LIFE", 8, 15);
-    endText("YOU ARE A TRUE HERO!", 10, 17);
-    endText("OPERATION ALEXANDRA ENDS HERE", 5, 20);
+    static const u8 ROWS[5] = { 13, 14, 15, 17, 20 };
+    for (u8 k = 0; k < 5; k++) endText(TX(T_END + k), (40 - strlen(TX(T_END + k))) / 2, ROWS[k]);      // centrados, como en el original
     for (u8 g = 0; g < 9; g++) hudPut(hud_gameover[g], 16 + g, 23);
     SPR_update();
     waitFrames(30);
@@ -577,6 +579,7 @@ static void endScreen(void)                // pantalla 50 + textos finales, sin 
 #endif
     while (JOY_readJoypad(JOY_1) & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START)) frameEnd();
     while (!(JOY_readJoypad(JOY_1) & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START))) frameEnd();
+    creditsScreen(TRUE);                   // creditos finales
     gameOver = TRUE;
 }
 
@@ -599,7 +602,7 @@ static void bossEnding(Sprite* heroSpr, u8 hp)    // ending (H Boss.asm)
         {
             for (u8 k = 0; k < 4; k++) SPR_setVisibility(ex[k], HIDDEN);
             VDP_setHorizontalScroll(BG_B, 0); SPR_update(); waitFrames(2);
-            showText(TEXTO_7);                                       // espera una tecla
+            showText(TEXTO(7));                                       // espera una tecla
             for (u8 k = 0; k < 4; k++) { SPR_setFrame(ex[k], 5); SPR_setVisibility(ex[k], VISIBLE); }
         }
         for (u16 f = 0; f < 250; f++)                                // 250 pasos de 50 Hz (original)
@@ -653,6 +656,30 @@ static void hiLoad(void)
     SRAM_disable();
     hiSaved = hiScore;
 }
+// opciones: 'OPT1' + 6 bytes + suma, a partir del byte 12
+#define OPT_MAGIC 0x4F505431UL
+static void optLoad(void)
+{
+    SRAM_enableRO();
+    if (SRAM_readLong(12) == OPT_MAGIC)
+    {
+        u8 b[6], sum = 0;
+        for (u8 k = 0; k < 6; k++) { b[k] = SRAM_readByte(16 + k); sum += b[k]; }
+        if (sum == SRAM_readByte(22) && b[0] < NUM_LANGS && b[1] <= 7 && b[2] <= 7 && b[3] <= 2 && b[4] <= 1 && b[5] <= 1)
+        { opt.lang = b[0]; opt.music = b[1]; opt.sfx = b[2]; opt.diff = b[3]; opt.swap = b[4]; opt.upjump = b[5]; }
+    }
+    SRAM_disable();
+    soundVolume(opt.music, opt.sfx);
+}
+static void optSave(void)
+{
+    u8 b[6] = { opt.lang, opt.music, opt.sfx, opt.diff, opt.swap, opt.upjump }, sum = 0;
+    SRAM_enable();
+    SRAM_writeLong(12, OPT_MAGIC);
+    for (u8 k = 0; k < 6; k++) { SRAM_writeByte(16 + k, b[k]); sum += b[k]; }
+    SRAM_writeByte(22, sum);
+    SRAM_disable();
+}
 static void hiSave(void)
 {
     if (hiScore == hiSaved) return;
@@ -665,9 +692,9 @@ static void hiSave(void)
 // ---------------- pausa (original: Pinta_HUD_Input_Fin, menu PAUSE / CONTINUE / EXIT en el HUD) ----------------
 // Como el original: todo el HUD es un unico panel (marco izquierdo + relleno hasta la col 37, sin retrato), PAUSE en morado en (fila 1, col 11)
 // y las opciones en (filas 2-3, col 18): la elegida en COLOR_ROJO2 con el triangulo delante, la otra en COLOR_ROJO1. Filas MD = filas del original + 1.
-static void pauseWord(const char* s, const u16* az, u8 col, u8 row)        // az: fuente A..Z (NULL = hud_font, rojo2)
+static void pauseWord(const char* s, const u16* font, u8 col, u8 row)     // font: hud_font_pur, hud_font_r1 o hud_font (rojo2)
 {
-    for (u8 i = 0; s[i]; i++) hudPut(az ? az[s[i] - 'A'] : hud_font[s[i] - 32], col + i, row);
+    for (u8 i = 0; s[i]; i++) hudPut(font[s[i] - 32], col + i, row);
 }
 static void pauseDraw(u8 sel, bool full)
 {
@@ -676,10 +703,11 @@ static void pauseDraw(u8 sel, bool full)
         if (gPortrait) SPR_setVisibility(gPortrait, HIDDEN);
         for (u8 r = 0; r < HUD_ROWS; r++)
             for (u8 c = 2; c <= 37; c++) hudPut(hud_map[r * HUD_COLS + 2], c, r + 1);       // relleno (Pinta_Relleno_HUD x18 desde la col 2)
-        pauseWord("PAUSE", hud_font_pur, 11, 2);
+        pauseWord(TX(T_PAUSE), hud_font_pur, 11, 2);
     }
-    pauseWord("CONTINUE", sel == 0 ? NULL : hud_font_r1, 18, 3);
-    pauseWord("EXIT", sel == 1 ? NULL : hud_font_r1, 18, 4);
+    for (u8 c = 18; c < 30; c++) { hudPut(hud_map[1 * HUD_COLS + 2], c, 3); hudPut(hud_map[1 * HUD_COLS + 2], c, 4); }
+    pauseWord(TX(T_CONTINUE), sel == 0 ? hud_font : hud_font_r1, 18, 3);
+    pauseWord(TX(T_EXIT), sel == 1 ? hud_font : hud_font_r1, 18, 4);
     for (u8 k = 0; k < 2; k++) hudPut(sel == k ? hud_tri[0] : hud_map[1 * HUD_COLS + 2], 17, 3 + k);
 }
 static void pauseClose(void)              // vuelve el HUD de juego (Pinta_HUD_Juego)
@@ -736,8 +764,8 @@ void titleText(const char* t, u8 col, u8 row, u8 color)
 {
     for (u8 i = 0; t[i]; i++)
     {
-        char c = t[i]; u8 k;
-        if (c == ' ') k = 0; else if (c >= 'A' && c <= 'Z') k = 1 + c - 'A'; else if (c >= '0' && c <= '9') k = 27 + c - '0'; else if (c == ':') k = 37; else continue;
+        u8 k = title_cmap[(u8) t[i] & 127];
+        if (k == 0xFF) continue;
         VDP_setTileMapXY(BG_A, TILE_ATTR_FULL(PAL2, FALSE, FALSE, FALSE, titleBase + title_font[color][k]), col + i, row);
     }
 }
@@ -746,52 +774,250 @@ static void titleNumber(u32 v, u8 col, u8 row, u8 color)      // 4 digitos + "00
     char b[8]; for (s8 i = 3; i >= 0; i--) { b[(u8)i] = '0' + v % 10; v /= 10; } b[4] = '0'; b[5] = '0'; b[6] = 0;
     titleText(b, col, row, color);
 }
-static void titlePress(bool on)
-{
-    if (on) titleText("PRESS FIRE TO PLAY", 11, 11, 3);
-    else titleText("                  ", 11, 11, 3);       // fondo negro sin texto
-}
+static void titleRow(u8 row) { VDP_clearTileMapRect(BG_A, 0, row, 40, 1); }      // borra una fila de texto (se ve el fondo)
+static void titleCenter(const char* t, u8 row, u8 color) { titleText(t, (40 - strlen(t)) / 2, row, color); }
+#define C_GREEN  0
+#define C_PURPLE 1
+#define C_RED1   2
+#define C_RED2   3
 
-static void titleScreen(void)
+// fondo del titulo (pantalla 0) y su fuente
+static void titleGfx(void)
 {
     clearActors(); SPR_update();
     SPR_reset(); gHeroSpr = NULL; gPortrait = NULL;
-    soundStop(); songPlay(&song_menu);
     loadScreen(0);
     VDP_clearPlane(BG_A, TRUE);
     PAL_setPalette(PAL2, title_pal, CPU);
     titleBase = TITLE_TILE_BASE;
     VDP_loadTileData((const u32*) title_tiles, TITLE_TILE_BASE, TITLE_NTILES, CPU);
     VDP_setHorizontalScroll(BG_B, 0);
-    titleText("BEST SCORE:", 11, 7, 0);  titleNumber(hiScore, 23, 7, 0);
-    titleText("LAST SCORE:", 11, 8, 2);  titleNumber(score, 23, 8, 2);
-    titlePress(TRUE);
-    titleText("COPYRIGHT 2018", 10, 21, 1);
-    titleText("PROGRAM", 5, 13, 1);   titleText("JGNAVARRO", 4, 14, 2);
-    titleText("GFX", 16, 13, 1);       titleText("AZICUETANO", 16, 14, 2);
-    titleText("SOUND", 30, 13, 1);     titleText("MCKLAIN", 29, 14, 2);
-    titleText("MD VERSION KAPITOSTES 2026", 7, 19, 3);
-    titleText("TESTING", 17, 16, 1);   titleText("BLACKMORES JGONZA METR81 POMEZ666", 3, 17, 1);
-    const u16 FIRE = BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START;
-    while (JOY_readJoypad(JOY_1) & FIRE) frameEnd();
-    bool on = TRUE; u8 t = 0;
+}
+
+// Menu del estilo de la pausa: la opcion elegida en rojo2 con el triangulo delante, las demas en rojo1
+static void menuArrow(u8 col, u8 row, bool on)
+{
+    VDP_setTileMapXY(BG_A, on ? TILE_ATTR_FULL(PAL2, FALSE, FALSE, FALSE, titleBase + title_tri) : 0, col, row);
+}
+static void menuItem(const char* t, u8 col, u8 row, bool sel)
+{
+    menuArrow(col - 2, row, sel);
+    titleText(t, col, row, sel ? C_RED2 : C_RED1);
+}
+static void waitRelease(void) { while (JOY_readJoypad(JOY_1) & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START)) frameEnd(); }
+
+// ---------------- creditos (opcion del titulo y tras la pantalla final) ----------------
+static void creditsScreen(bool ending)
+{
+    if (ending) soundStop();
+    titleGfx();
+    if (ending) songPlay(&song_menu);
+    titleCenter(TX(T_C_ORIGINAL), 7, C_GREEN);
+    titleCenter(TX(T_C_PROGRAM), 9, C_PURPLE);    titleCenter("JGNAVARRO", 10, C_RED1);
+    titleCenter(TX(T_C_GFX), 11, C_PURPLE);        titleCenter("AZICUETANO", 12, C_RED1);
+    titleCenter(TX(T_C_SOUND), 13, C_PURPLE);      titleCenter("MCKLAIN", 14, C_RED1);
+    titleCenter(TX(T_C_TESTING), 15, C_PURPLE);    titleCenter("BLACKMORES JGONZA METR81 POMEZ666", 16, C_RED1);
+    titleCenter(TX(T_C_MD), 18, C_GREEN);          titleCenter("KAPITOSTES 2026", 19, C_RED2);
+    if (ending) titleCenter(TX(T_C_THANKS), 24, C_RED2);
+    waitRelease();
+    while (!(JOY_readJoypad(JOY_1) & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START))) frameEnd();
+    fxPlay(FX_MENU_ESC);
+    waitRelease();
+}
+
+// ---------------- opciones ----------------
+// Etiqueta en morado y valor en rojo (rojo2 el de la linea elegida), con el triangulo delante de la elegida. Izq/der cambia el valor,
+// A/C/START entra en las acciones, B vuelve. Se guardan en la SRAM al salir.
+enum { OP_LANG, OP_MUSIC, OP_SFX, OP_DIFF, OP_BUTTONS, OP_UPJUMP, OP_TEST, OP_INTRO, OP_CLEAR, OP_BACK, OP_COUNT };
+#define OPT_ROW0 9
+#define OPT_LCOL 6
+#define OPT_VCOL 21
+static const SongDef* const TEST_SONGS[3] = { &song_menu, &song_ingame, &song_intro };
+static u8 testSel = 0;       // prueba de sonido: 0..2 canciones, 3.. efectos
+static void optValue(u8 item, bool sel)
+{
+    char b[20]; const char* v = b; b[0] = 0;
+    switch (item)
+    {
+        case OP_LANG: v = TX(T_O_LANGNAME); break;
+        case OP_MUSIC: case OP_SFX: { u8 n = item == OP_MUSIC ? opt.music : opt.sfx; for (u8 k = 0; k < 7; k++) b[k] = k < n ? '[' : ']'; b[7] = 0; break; }
+        case OP_DIFF: v = TX(opt.diff == 0 ? T_O_EASY : opt.diff == 1 ? T_O_NORMAL : T_O_HARD); break;
+        case OP_BUTTONS: b[0] = opt.swap ? 'B' : 'A'; b[1] = ' '; b[2] = '/'; b[3] = ' '; b[4] = opt.swap ? 'A' : 'B'; b[5] = 0; break;
+        case OP_UPJUMP: v = TX(opt.upjump ? T_O_ON : T_O_OFF); break;
+        case OP_TEST:
+        {
+            const char* w = TX(testSel < 3 ? T_O_SONG : T_O_FX); u8 n = 0;
+            while (w[n] && n < 10) { b[n] = w[n]; n++; }
+            b[n++] = ' ';
+            u8 num = testSel < 3 ? testSel + 1 : testSel - 2;
+            if (num >= 10) b[n++] = '0' + num / 10;
+            b[n++] = '0' + num % 10; b[n] = 0;
+            break;
+        }
+        default: break;
+    }
+    titleText(v, OPT_VCOL, OPT_ROW0 + item, sel ? C_RED2 : C_RED1);
+}
+static void optDraw(u8 sel)
+{
+    static const u16 LABEL[OP_COUNT] = { T_O_LANGUAGE, T_O_MUSIC, T_O_SFX, T_O_DIFFICULTY, T_O_BUTTONS, T_O_UPJUMP, T_O_SOUNDTEST, T_O_INTRO, T_O_CLEAR, T_O_BACK };
+    for (u8 r = 6; r < 28; r++) titleRow(r);
+    titleCenter(TX(T_O_TITLE), 7, C_GREEN);
+    for (u8 i = 0; i < OP_COUNT; i++)
+    {
+        menuArrow(OPT_LCOL - 2, OPT_ROW0 + i, i == sel);
+        titleText(TX(LABEL[i]), OPT_LCOL, OPT_ROW0 + i, (i >= OP_INTRO) ? (i == sel ? C_RED2 : C_RED1) : C_PURPLE);
+        optValue(i, i == sel);
+    }
+}
+static bool optConfirm(void)              // borrar record: ARE YOU SURE? NO / YES (empieza en NO)
+{
+    u8 yes = 0; u16 prev = 0xFFFF;
+    u8 c = OPT_VCOL + strlen(TX(T_O_SURE)) + 1, row = OPT_ROW0 + OP_CLEAR;
+    for (;;)
+    {
+        VDP_clearTileMapRect(BG_A, OPT_VCOL, row, 40 - OPT_VCOL, 1);
+        titleText(TX(T_O_SURE), OPT_VCOL, row, C_RED1);
+        titleText(TX(yes ? T_O_YES : T_O_NO), c, row, C_RED2);
+        u16 e = 0;
+        while (!e) { frameEnd(); u16 j = JOY_readJoypad(JOY_1); e = j & ~prev; prev = j; }
+        if (e & (BUTTON_LEFT | BUTTON_RIGHT | BUTTON_UP | BUTTON_DOWN)) { yes ^= 1; fxPlay(FX_MENU_OPCION); continue; }
+        if (e & BUTTON_B) yes = 0;
+        if (e & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START)) { fxPlay(FX_MENU_ESC); return yes; }
+    }
+}
+static void optionsScreen(void)
+{
+    u8 sel = 0; u16 prev = 0xFFFF;
+    bool songChanged = FALSE;
+    optDraw(sel);
+    for (;;)
+    {
+        frameEnd();
+        u16 j = JOY_readJoypad(JOY_1), e = j & ~prev; prev = j;
+        if (!e) continue;
+        u8 old = sel;
+        if (e & BUTTON_UP) sel = sel ? sel - 1 : OP_COUNT - 1;
+        if (e & BUTTON_DOWN) sel = (sel + 1) % OP_COUNT;
+        if (sel != old) { fxPlay(FX_MENU_OPCION); optDraw(sel); continue; }
+        if (e & BUTTON_B) break;                       // B: volver
+        s8 d = (e & BUTTON_RIGHT) ? 1 : (e & BUTTON_LEFT) ? -1 : 0;
+        if (d)
+        {
+            switch (sel)
+            {
+                case OP_LANG: opt.lang = (opt.lang + NUM_LANGS + d) % NUM_LANGS; break;
+                case OP_MUSIC: if ((d > 0 && opt.music < 7) || (d < 0 && opt.music > 0)) opt.music += d; break;
+                case OP_SFX: if ((d > 0 && opt.sfx < 7) || (d < 0 && opt.sfx > 0)) opt.sfx += d; break;
+                case OP_DIFF: opt.diff = (opt.diff + 3 + d) % 3; break;
+                case OP_BUTTONS: opt.swap ^= 1; break;
+                case OP_UPJUMP: opt.upjump ^= 1; break;
+                case OP_TEST: testSel = (testSel + 3 + NUM_FX + d) % (3 + NUM_FX); break;
+                default: d = 0; break;
+            }
+            if (d) { soundVolume(opt.music, opt.sfx); fxPlay(FX_MENU_OPCION); optDraw(sel); }
+            continue;
+        }
+        if (!(e & (BUTTON_A | BUTTON_C | BUTTON_START))) continue;
+        if (sel == OP_TEST)
+        {
+            if (testSel < 3) { songPlay(TEST_SONGS[testSel]); songChanged = TRUE; } else fxPlay(testSel - 3);
+        }
+        else if (sel == OP_INTRO)
+        {
+            introPlay(); cpcEnd();
+            titleGfx(); songPlay(&song_menu); songChanged = FALSE;
+            optDraw(sel); prev = 0xFFFF;
+        }
+        else if (sel == OP_CLEAR)
+        {
+            fxPlay(FX_MENU_ESC);
+            if (optConfirm()) { hiScore = 0; hiSaved = 1; hiSave(); }
+            optDraw(sel); prev = 0xFFFF;
+        }
+        else if (sel == OP_BACK) break;
+    }
+    fxPlay(FX_MENU_ESC);
+    optSave();
+    if (songChanged) { soundStop(); songPlay(&song_menu); }
+    waitRelease();
+}
+
+// ---------------- pantalla de titulo (original: PANTALLA_MENU, Ppal.asm inicio_menu + Pinta_texto_Menu) ----------------
+// Logo, BEST/LAST SCORE, menu START GAME / OPTIONS / CREDITS, version MD y copyright. Sin tocar el mando 30 s vuelve a ponerse la intro.
+// Arriba arriba abajo abajo izq der izq der B A activa/desactiva el modo desarrollador (invulnerable con C, numero y salto de pantalla).
+static const u16 MENU_ITEMS[3] = { T_M_START, T_M_OPTIONS, T_M_CREDITS };
+static u8 menuCol(void)
+{
+    u8 w = 0;
+    for (u8 i = 0; i < 3; i++) if (strlen(TX(MENU_ITEMS[i])) > w) w = strlen(TX(MENU_ITEMS[i]));
+    return (40 - w) / 2 + 1;
+}
+static void titleDraw(u8 sel)
+{
+    for (u8 r = 6; r < 28; r++) titleRow(r);
+    titleText(TX(T_BEST), 22 - strlen(TX(T_BEST)), 7, C_GREEN);  titleNumber(hiScore, 23, 7, C_GREEN);
+    titleText(TX(T_LAST), 22 - strlen(TX(T_LAST)), 8, C_RED1);   titleNumber(score, 23, 8, C_RED1);
+    for (u8 i = 0; i < 3; i++) menuItem(TX(MENU_ITEMS[i]), menuCol(), 11 + 2 * i, i == sel);
+    titleText("MD VERSION KAPITOSTES 2026", 7, 19, C_RED2);
+    titleText("COPYRIGHT 2018", 10, 21, C_PURPLE);
+    if (devMode) titleCenter(TX(T_DEVMODE), 24, C_GREEN);
+}
+static void titleScreen(void)
+{
+    static const u16 CODE[10] = { BUTTON_UP, BUTTON_UP, BUTTON_DOWN, BUTTON_DOWN, BUTTON_LEFT, BUTTON_RIGHT, BUTTON_LEFT, BUTTON_RIGHT, BUTTON_B, BUTTON_A };
+    soundStop(); titleGfx(); songPlay(&song_menu);
+    u8 sel = 0, code = 0; u16 prev = 0xFFFF, idle = 0;
+#ifdef TEST_OPTIONS
+    optionsScreen();            // prueba: abre las opciones nada mas llegar al titulo
+#endif
+#ifdef TEST_CREDITS
+    creditsScreen(FALSE);
+#endif
+    titleDraw(sel);
 #ifdef TEST_TITLEAUTO
     u16 af = 0;
 #endif
-    for (;;)                                                    // "PRESS FIRE TO PLAY" parpadea cada 25 fotogramas (50 Hz)
+    for (;;)
     {
         frameEnd();
-        if (++t >= 25) { t = 0; on = !on; titlePress(on); }
-        if (JOY_readJoypad(JOY_1) & FIRE) break;
+        u16 j = JOY_readJoypad(JOY_1), e = j & ~prev; prev = j;
 #ifdef TEST_TITLEAUTO
-        { if (++af == 150) break; }     // prueba: pulsa fuego solo a los ~2,5 s
+        if (++af == 150) e = BUTTON_A;           // prueba: elige START GAME a los ~3 s
 #endif
+        if (j) idle = 0;
+        else if (++idle >= 1500)                 // 30 s sin tocar nada: la intro (como la demo de los juegos de consola)
+        {
+            introPlay(); cpcEnd();
+            soundStop(); titleGfx(); songPlay(&song_menu); titleDraw(sel);
+            idle = 0; prev = 0xFFFF; continue;
+        }
+        if (!e) continue;
+        // codigo del modo desarrollador: las flechas tambien mueven el menu; la B y la A del final no eligen
+        if (e == CODE[code])
+        {
+            bool tail = code >= 8;
+            if (++code == 10) { devMode = !devMode; code = 0; fxPlay(FX_COGER_OBJETO); titleDraw(sel); continue; }
+            if (tail) continue;
+        }
+        else code = (e == CODE[0]) ? 1 : 0;
+        u8 old = sel;
+        if (e & BUTTON_UP) sel = sel ? sel - 1 : 2;
+        if (e & BUTTON_DOWN) sel = (sel + 1) % 3;
+        if (sel != old) { fxPlay(FX_MENU_OPCION); titleDraw(sel); continue; }
+        if (!(e & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START))) continue;
+        if (sel == 0) break;
+        fxPlay(FX_MENU_ESC);
+        if (sel == 1) optionsScreen(); else creditsScreen(FALSE);
+        titleGfx(); titleDraw(sel); prev = 0xFFFF; idle = 0;
     }
+    // START GAME: parpadeo rapido del original (~3 s) con FX_press_fire
     fxPlay(FX_PRESS_FIRE);
-    for (u8 k = 0; k < 25; k++)                                 // ~3 s de parpadeo rapido antes de empezar
+    for (u8 k = 0; k < 25; k++)
     {
-        for (u8 f = 0; f < 6; f++) { frameEnd(); }
-        on = !on; titlePress(on);
+        for (u8 f = 0; f < 6; f++) frameEnd();
+        if (k & 1) menuItem(TX(T_M_START), menuCol(), 11, TRUE);
+        else VDP_clearTileMapRect(BG_A, 0, 11, 40, 1);
     }
     VDP_clearPlane(BG_A, TRUE);
 }
@@ -801,6 +1027,10 @@ int main(bool hardReset)
     VDP_setScreenWidth320();
     soundInit();
     hiLoad();
+    optLoad();
+#ifdef TEST_LANG
+    opt.lang = TEST_LANG;
+#endif
     ntsc = !IS_PAL_SYSTEM;
     SPR_init();
 
@@ -933,7 +1163,7 @@ int main(bool hardReset)
         {
             if (prevStart && !startUsed)
             {
-                if (startC) { dbgScreen = !dbgScreen; dbgDraw(); }            // START + C: numero de pantalla (depuracion)
+                if (startC && devMode) { dbgScreen = !dbgScreen; dbgDraw(); }            // START + C: numero de pantalla (depuracion)
                 else if (!dead) { if (pauseMenu()) gameOver = TRUE; hudDirty = TRUE; }       // START: pausa
             }
             startUsed = FALSE; startC = FALSE;
@@ -942,16 +1172,16 @@ int main(bool hardReset)
         if (dead || recoil) j = 0;
         bool left  = j & BUTTON_LEFT, right = j & BUTTON_RIGHT;
         static u16 prevJ = 0;
-        if (!startNow && (j & BUTTON_C) && !(prevJ & BUTTON_C))     // boton C: modo invulnerable (para pruebas); con START pulsado es START + C (depuracion)
+        if (devMode && !startNow && (j & BUTTON_C) && !(prevJ & BUTTON_C))     // boton C: modo invulnerable (para pruebas); con START pulsado es START + C (depuracion)
         {
             god = !god;
             godDraw();
             sfxPick();
         }
         prevJ = j;
-        bool fireBtn = j & BUTTON_A;                  // A = disparo
+        bool fireBtn = j & (opt.swap ? BUTTON_B : BUTTON_A);      // A = disparo (opciones: B)
         bool upBtn   = j & BUTTON_UP;
-        bool jumpBtn = (j & BUTTON_B) || (upBtn && !fireBtn);   // B = salto (y arriba, como el original)   // original: disparo tiene prioridad sobre arriba (apuntar)
+        bool jumpBtn = (j & (opt.swap ? BUTTON_A : BUTTON_B)) || (opt.upjump && upBtn && !fireBtn);   // B = salto (y arriba, como el original)   // original: disparo tiene prioridad sobre arriba (apuntar)
         bool moving = FALSE;
 
         // --- horizontal (pixel a pixel) ---
@@ -1137,7 +1367,7 @@ int main(bool hardReset)
                             if (cur->st[k].kind == 5 && cur->st[k].id == st->aux) openDoor(&cur->st[k]);
                         taken |= bit; restoreStatic(st); sfxPick();
                     }
-                    else { showText(TEXTOS[txt]); suppressed |= bit; hudDirty = TRUE; }   // sin cumplirse: texto, hasta recargar la pantalla
+                    else { showText(TEXTO(txt)); suppressed |= bit; hudDirty = TRUE; }   // sin cumplirse: texto, hasta recargar la pantalla
                 }
                 else if (st->kind == 7)                                         // valvula rota (ID 14): se cambia si se lleva la valvula buena (ID 11)
                 {
@@ -1149,16 +1379,16 @@ int main(bool hardReset)
                 else if (st->kind == 8)                                         // botonera de la pantalla 7: TEXTO_4 (una vez) mientras la puerta ID 8 siga cerrada
                 {
                     taken |= bit;
-                    if (!(taken & (1UL << 8))) { showText(TEXTOS[4]); hudDirty = TRUE; }
+                    if (!(taken & (1UL << 8))) { showText(TEXTO(4)); hudDirty = TRUE; }
                 }
                 else if (st->kind == 10)                                        // jefe: textos 5 y 6 y lanzamiento de las torretas
                 {
-                    taken |= bit; showText(TEXTO_5); showText(TEXTO_6); hudDirty = TRUE;
+                    taken |= bit; showText(TEXTO(5)); showText(TEXTO(6)); hudDirty = TRUE;
                     bossStart();
                 }
                 else if (st->kind == 6)                                         // zona de texto (una sola vez)
                 {
-                    taken |= bit; showText(TEXTOS[st->aux]); hudDirty = TRUE;
+                    taken |= bit; showText(TEXTO(st->aux)); hudDirty = TRUE;
                 }
             }
 
@@ -1235,7 +1465,7 @@ int main(bool hardReset)
                         if (!e->cd)
                         {
                             EBullet* eb = ebNew(e->dir > 0 ? e->x + 20 : e->x - 8, e->y + 2);
-                            if (eb) { eb->vx = (s32)e->dir * 2 * 256; e->cd = e->cad; fxPlay(FX_DISP_ARTEFACTO); }      // recta horizontal (2 px/frame; antes 3, demasiado rapido en consola)
+                            if (eb) { eb->vx = (s32)e->dir * EBSPEED_BY_DIFF[opt.diff]; e->cd = e->cad; fxPlay(FX_DISP_ARTEFACTO); }      // recta horizontal (2 px/frame; antes 3, demasiado rapido en consola)
                             else e->cd = 1;                                                    // sin hueco libre: reintenta el paso siguiente
                         }
                     }
@@ -1413,7 +1643,7 @@ int main(bool hardReset)
         }
         if (hurt && !invuln && !dead && !god)
         {
-            invuln = INVULN_FRAMES;
+            invuln = INVULN_BY_DIFF[opt.diff];
             if (hp) hp--;
             fxPlay(FX_IMP_ENEM_PROTA);
             // bala enemiga (desactiva_disparo_mata_cdm de H Disparo.asm): suena tambien FX_imp_disp_prota y el heroe se gira hacia el que dispara,
