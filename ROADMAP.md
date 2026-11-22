@@ -12,8 +12,6 @@ Pantalla de carga e intro del original · título con BEST/LAST SCORE y "MD VERS
 - **Mapa en la pausa**: las 50 pantallas, las visitadas iluminadas y dónde estás (se puede generar con la navegación y `mapa operation alexandra.jpg`).
 - **Estadísticas al final**: tiempo de partida, enemigos eliminados y objetos encontrados; "mejor tiempo" en la SRAM.
 - **Continuar** al morir desde la última pantalla manteniendo los objetos (quizá solo en fácil; el original es una vida).
-- **Fundidos** cortos a negro al morir, al empezar la partida y entre pantallas del menú.
-- **Penumbra con shadow/highlight** del VDP en vez de cambiar la paleta; **parallax** suave en la nieve o el título (como opción, para no alejarse del original).
 - **Versión release**: cabecera y checksum de la ROM, prueba en consola NTSC y varios emuladores, README de descarga con el código (GPL).
 - **Cartucho físico**: ROM de 768 KB + SRAM en placa reproducible, con carátula y manual a partir del original.
 - Revisar las traducciones al francés con alguien nativo.
@@ -28,4 +26,5 @@ Pantalla de carga e intro del original · título con BEST/LAST SCORE y "MD VERS
 - Limpieza que queda: ordenar los modos `TEST_*` (varios los cubrirá el modo desarrollador); se podría seguir partiendo `main.c` (enemigos, HUD/textos).
 
 ## 4. Mejoras MD opcionales
-- Parallax, shadow/highlight, afinar el suavizado de sprites.
+- Hecho (22-nov, opción MODO MD): fundidos, penumbra con el modo sombra y copos de nieve en dos capas.
+- Pendiente: afinar el suavizado de sprites; parallax de verdad (necesitaría gráficos nuevos en capas).

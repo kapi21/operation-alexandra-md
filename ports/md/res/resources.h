@@ -23,5 +23,6 @@ extern const SpriteDefinition pulpo_aba;
 extern const SpriteDefinition explo2;
 extern const SpriteDefinition bombona;
 extern const SpriteDefinition bombona_w;
+extern const SpriteDefinition snow;
 
 #endif // _RES_RESOURCES_H_

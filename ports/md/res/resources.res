@@ -18,3 +18,4 @@ SPRITE pulpo_aba "pulpo_aba.png" 2 2 NONE 8
 SPRITE explo2 "explo2.png" 2 2 NONE 4
 SPRITE bombona "bombona.png" 2 2 NONE 8
 SPRITE bombona_w "bombona_w.png" 2 2 NONE 8
+SPRITE snow "snow.png" 1 1 NONE 0

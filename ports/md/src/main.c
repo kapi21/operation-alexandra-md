@@ -33,8 +33,9 @@ static u32 taken = 0;            // bit = ID del objeto (TABLA_OBJETOS del origi
 static u32 suppressed = 0;       // IDs desactivados hasta recargar la pantalla (texto sin desactivar del original)
 
 // ---------------- opciones (menu del titulo; se guardan en la SRAM) ----------------
-typedef struct { u8 lang, music, sfx, diff, swap, upjump; } Options;    // diff: 0 facil, 1 normal (el original), 2 dificil; swap: B dispara y A salta
-static Options opt = { LANG_EN, 7, 7, 1, 0, 1 };
+typedef struct { u8 lang, music, sfx, diff, swap, upjump, md; } Options;    // diff: 0 facil, 1 normal (el original), 2 dificil; swap: B dispara y A salta;
+                                                                         // md: MODO MD (fundidos, penumbra con sombra del VDP, copos de nieve)
+static Options opt = { LANG_EN, 7, 7, 1, 0, 1, 0 };
 #if defined(TEST_SCREEN) || defined(TEST_INPUT) || defined(TEST_DBG)
 static bool devMode = TRUE;       // los builds de prueba usan las teclas de depuracion
 #else
@@ -187,7 +188,7 @@ static const u8 BARRA_VIDA[HP_MAX] = { 0, 0, 0, 1, 1, 1, 1, 2, 2, 2 };   // Barr
 
 static void hudPut(u16 tile, u16 x, u16 y)
 {
-    VDP_setTileMapXY(BG_A, TILE_ATTR_FULL(PAL3, FALSE, FALSE, FALSE, HUD_TILE_BASE + tile), x, y);
+    VDP_setTileMapXY(BG_A, TILE_ATTR_FULL(PAL3, TRUE, FALSE, FALSE, HUD_TILE_BASE + tile), x, y);      // prioridad: no le afecta la sombra del MODO MD
 }
 
 static void hudInit(void)
@@ -225,8 +226,48 @@ static void sfxShot(void) { fxPlay(longShot ? FX_DISPARO_PROTA_L : FX_DISPARO_PR
 static void sfxPick(void) { fxPlay(FX_COGER_OBJETO); }
 
 // ---------------- pantallas ----------------
+// ---------------- MODO MD: copos de nieve en dos capas (parallax) en las pantallas de nieve ----------------
+// Capa lejana: puntos pequenos lentos; capa cercana: copos mas grandes y rapidos que oscilan. Van con la paleta de sprites (blanco = 1).
+#define NFLAKES 14
+#define NFAR 8
+static Sprite* flake[NFLAKES];
+static s16 flX[NFLAKES], flY[NFLAKES];         // posicion en 1/16 px
+static u8 flPh[NFLAKES];
+static bool flOn = FALSE;
+static void flakesStop(void)
+{
+    for (u8 i = 0; i < NFLAKES; i++) if (flake[i]) { SPR_releaseSprite(flake[i]); flake[i] = NULL; }
+    flOn = FALSE;
+}
+static void flakesStart(void)
+{
+    for (u8 i = 0; i < NFLAKES; i++)
+    {
+        flX[i] = (random() % 320) << 4; flY[i] = (48 + random() % 160) << 4; flPh[i] = random() & 63;
+        flake[i] = SPR_addSprite(&snow, flX[i] >> 4, flY[i] >> 4, TILE_ATTR(sprPal, TRUE, FALSE, FALSE));
+        if (flake[i]) { SPR_setAutoAnimation(flake[i], FALSE); SPR_setFrame(flake[i], i < NFAR ? 1 : 0); }
+    }
+    flOn = TRUE;
+}
+static void flakesUpdate(void)
+{
+    if (!flOn) return;
+    for (u8 i = 0; i < NFLAKES; i++)
+    {
+        if (!flake[i]) continue;
+        bool far = i < NFAR;
+        flPh[i]++;
+        flY[i] += far ? 8 : 20;                                         // 0,5 / 1,25 px por paso
+        flX[i] += (far ? 2 : 6) * (((flPh[i] >> 4) & 1) ? 1 : -1) - (far ? 1 : 3);   // viento suave hacia la izquierda y vaiven
+        if (flY[i] >= (208 << 4)) { flY[i] = 48 << 4; flX[i] = (random() % 320) << 4; }
+        if (flX[i] < 0) flX[i] += 320 << 4;
+        SPR_setPosition(flake[i], flX[i] >> 4, flY[i] >> 4);
+    }
+}
+
 static void clearActors(void)
 {
+    flakesStop();
     for (u8 i = 0; i < MAX_ENEMIES; i++)
     {
         Enemy* e = &enemies[i];
@@ -320,16 +361,25 @@ static u8 beamT = 0;
 static bool ntsc = FALSE;
 static u8 ntscN = 0;
 
+static bool shOn = FALSE;
+static bool faded = FALSE, fadeBusy = FALSE;     // MODO MD: pantalla fundida a negro / fundido en marcha (los efectos de paleta esperan)
+static void shadowSet(bool on) { if (on != shOn) { VDP_setHilightShadow(on); shOn = on; } }
 void frameEnd(void)
 {
     SYS_doVBlankProcess();
     if (ntsc && ++ntscN >= 5) { ntscN = 0; SYS_doVBlankProcess(); }
     // Paletas: SIEMPRE en el vblank y por CPU justo despues del proceso de vblank (cambiarlas con el haz dibujando o encolarlas por DMA detras de los tiles de
     // sprites dejaba puntos de basura sobre el HUD en el parpadeo de la luz)
+    if (faded || fadeBusy) return;
     bool wrote = palPending;
     if (palPending)
     {
         if (palFlash) { PAL_setPalette(PAL0, flashPal[0], CPU); PAL_setPalette(PAL1, flashPal[1], CPU); }
+        else if (opt.md && IS_LIGHT_SCREEN(curN))      // MODO MD: la penumbra es el modo sombra del VDP (el fondo a media luz; HUD y sprites con prioridad, no)
+        {
+            PAL_setPalette(PAL0, normPal[0], CPU); PAL_setPalette(PAL1, normPal[1], CPU);
+            shadowSet(palDark);
+        }
         else { PAL_setPalette(PAL0, palDark ? darkPal[0] : normPal[0], CPU); PAL_setPalette(PAL1, palDark ? darkPal[1] : normPal[1], CPU); }
         palPending = FALSE;
     }
@@ -346,6 +396,41 @@ void frameEnd(void)
         normPal[1] = snowPal[snowStep];
         PAL_setPalette(PAL1, snowPal[snowStep], CPU);
     }
+}
+
+// ---------------- MODO MD: fundidos a negro ----------------
+// fadeOut: la paleta entera (64 colores) baja a negro en 8 pasos de 2 fotogramas y la pantalla se apaga; mientras 'faded', loadScreen no la
+// vuelve a encender, asi la pantalla siguiente se prepara a oscuras. fadeIn: lee la paleta ya cargada y sube desde negro. Sin MODO MD no hacen nada.
+static void fadeWrite(const u16* src, u8 k)          // k/8 de brillo
+{
+    u16 t[64];
+    for (u8 i = 0; i < 64; i++)
+    {
+        u16 c = src[i];
+        u16 r = ((c >> 1) & 7) * k / 8, g = ((c >> 5) & 7) * k / 8, b = ((c >> 9) & 7) * k / 8;
+        t[i] = (b << 9) | (g << 5) | (r << 1);
+    }
+    PAL_setColors(0, t, 64, CPU);
+}
+static void fadeOut(void)
+{
+    if (!opt.md || faded) return;
+    frameEnd();                                    // que se apliquen los cambios de paleta pendientes
+    fadeBusy = TRUE;
+    u16 src[64]; PAL_getColors(0, src, 64);
+    for (s8 k = 7; k >= 0; k--) { frameEnd(); frameEnd(); fadeWrite(src, k); }
+    VDP_setEnable(FALSE);
+    faded = TRUE; fadeBusy = FALSE;
+}
+static void fadeIn(void)
+{
+    if (!faded) return;
+    u16 src[64]; PAL_getColors(0, src, 64);
+    fadeWrite(src, 0);
+    VDP_setEnable(TRUE);
+    faded = FALSE; fadeBusy = TRUE;
+    for (u8 k = 1; k <= 8; k++) { frameEnd(); frameEnd(); fadeWrite(src, k); }
+    fadeBusy = FALSE;
 }
 
 static void applyPal(bool dark)
@@ -456,11 +541,14 @@ static void loadScreen(u8 n)
         if (taken & (1UL << cur->st[i].id)) restoreStatic(&cur->st[i]);
     for (u8 i = 0; i < cur->nEn && i < MAX_ENEMIES; i++) spawnEnemy(i);
     initLight(n);
-    PAL_setPalette(PAL0, palDark ? darkPal[0] : normPal[0], CPU); PAL_setPalette(PAL1, palDark ? darkPal[1] : normPal[1], CPU); PAL_setPalette(PAL2, normPal[2], CPU); palPending = FALSE;   // pantalla apagada: se puede escribir ya
+    bool shadowLight = opt.md && IS_LIGHT_SCREEN(n);          // MODO MD: penumbra con el modo sombra del VDP en vez de la paleta oscura
+    PAL_setPalette(PAL0, (palDark && !shadowLight) ? darkPal[0] : normPal[0], CPU); PAL_setPalette(PAL1, (palDark && !shadowLight) ? darkPal[1] : normPal[1], CPU); PAL_setPalette(PAL2, normPal[2], CPU); palPending = FALSE;   // pantalla apagada: se puede escribir ya
+    shadowSet(shadowLight && palDark);
     snowOn = (n == 1 || n == 2 || n == 3 || n == 4 || n == 5 || n == 6 || n == 17 || n == 26); snowStep = 0; snowT = 0;
     beamOn = cur->beam; beamT = 0; beamYel = FALSE;      // la paleta exportada ya trae el naranja en el indice 15
     if (dbgScreen) dbgDraw();
-    VDP_setEnable(TRUE);
+    if (opt.md && snowOn) flakesStart();                      // MODO MD: copos de nieve en dos capas
+    VDP_setEnable(!faded);                                    // tras un fundido la pantalla se enciende en fadeIn()
 }
 
 // ---------------- textos del protagonista (original: Pinta_HUD_Texto + Espera_HUD_Tecla) ----------------
@@ -580,8 +668,10 @@ static void endScreen(void)                // pantalla 50 + textos finales, sin 
 #endif
     while (JOY_readJoypad(JOY_1) & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START)) frameEnd();
     while (!(JOY_readJoypad(JOY_1) & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START))) frameEnd();
+    fadeOut();
     castShow();                            // presentacion de personajes
     creditsRoll();                         // creditos finales (rodillo)
+    fadeOut();
     gameOver = TRUE;
 }
 
@@ -658,28 +748,28 @@ static void hiLoad(void)
     SRAM_disable();
     hiSaved = hiScore;
 }
-// opciones: 'OPT1' + 6 bytes + suma, a partir del byte 12
-#define OPT_MAGIC 0x4F505431UL
+// opciones: 'OPT2' + 7 bytes + suma, a partir del byte 12
+#define OPT_MAGIC 0x4F505432UL
 static void optLoad(void)
 {
     SRAM_enableRO();
     if (SRAM_readLong(12) == OPT_MAGIC)
     {
-        u8 b[6], sum = 0;
-        for (u8 k = 0; k < 6; k++) { b[k] = SRAM_readByte(16 + k); sum += b[k]; }
-        if (sum == SRAM_readByte(22) && b[0] < NUM_LANGS && b[1] <= 7 && b[2] <= 7 && b[3] <= 2 && b[4] <= 1 && b[5] <= 1)
-        { opt.lang = b[0]; opt.music = b[1]; opt.sfx = b[2]; opt.diff = b[3]; opt.swap = b[4]; opt.upjump = b[5]; }
+        u8 b[7], sum = 0;
+        for (u8 k = 0; k < 7; k++) { b[k] = SRAM_readByte(16 + k); sum += b[k]; }
+        if (sum == SRAM_readByte(23) && b[0] < NUM_LANGS && b[1] <= 7 && b[2] <= 7 && b[3] <= 2 && b[4] <= 1 && b[5] <= 1 && b[6] <= 1)
+        { opt.lang = b[0]; opt.music = b[1]; opt.sfx = b[2]; opt.diff = b[3]; opt.swap = b[4]; opt.upjump = b[5]; opt.md = b[6]; }
     }
     SRAM_disable();
     soundVolume(opt.music, opt.sfx);
 }
 static void optSave(void)
 {
-    u8 b[6] = { opt.lang, opt.music, opt.sfx, opt.diff, opt.swap, opt.upjump }, sum = 0;
+    u8 b[7] = { opt.lang, opt.music, opt.sfx, opt.diff, opt.swap, opt.upjump, opt.md }, sum = 0;
     SRAM_enable();
     SRAM_writeLong(12, OPT_MAGIC);
-    for (u8 k = 0; k < 6; k++) { SRAM_writeByte(16 + k, b[k]); sum += b[k]; }
-    SRAM_writeByte(22, sum);
+    for (u8 k = 0; k < 7; k++) { SRAM_writeByte(16 + k, b[k]); sum += b[k]; }
+    SRAM_writeByte(23, sum);
     SRAM_disable();
 }
 static void hiSave(void)
@@ -776,6 +866,14 @@ static void titleNumber(u32 v, u8 col, u8 row, u8 color)      // 4 digitos + "00
     char b[8]; for (s8 i = 3; i >= 0; i--) { b[(u8)i] = '0' + v % 10; v /= 10; } b[4] = '0'; b[5] = '0'; b[6] = 0;
     titleText(b, col, row, color);
 }
+static void titleGfx(void);
+static void titleBlack(void)               // fuente del titulo sobre fondo negro, sin que se llegue a ver el fondo del titulo
+{
+    bool f = faded; faded = TRUE;          // loadScreen deja la pantalla apagada
+    titleGfx(); VDP_clearPlane(BG_B, TRUE);
+    faded = f;
+    if (!f) VDP_setEnable(TRUE);
+}
 static void titleRow(u8 row) { VDP_clearTileMapRect(BG_A, 0, row, 40, 1); }      // borra una fila de texto (se ve el fondo)
 static void titleCenter(const char* t, u8 row, u8 color) { titleText(t, (40 - strlen(t)) / 2, row, color); }
 #define C_GREEN  0
@@ -821,6 +919,7 @@ static void creditsScreen(bool ending)
     titleCenter(TX(T_C_TESTING), 15, C_PURPLE);    titleCenter("BLACKMORES JGONZA METR81 POMEZ666", 16, C_RED1);
     titleCenter(TX(T_C_MD), 18, C_GREEN);          titleCenter("KAPITOSTES 2026", 19, C_RED2);
     if (ending) titleCenter(TX(T_C_THANKS), 24, C_RED2);
+    fadeIn();
     waitRelease();
     while (!(JOY_readJoypad(JOY_1) & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START))) frameEnd();
     fxPlay(FX_MENU_ESC);
@@ -853,11 +952,11 @@ static bool castWait(void)      // un paso; TRUE si se ha pulsado un boton (pasa
 static void castShow(void)
 {
     soundStop();
-    titleGfx();
-    VDP_clearPlane(BG_B, TRUE);                     // fondo negro
+    titleBlack();                                   // fondo negro
     PAL_setPalette(PAL1, hero.palette->data, CPU);
     songPlay(&song_menu);
     titleCenter(TX(T_CAST), 4, C_GREEN);
+    fadeIn();
     waitRelease();
     for (u8 i = 0; i < CAST_N; i++)
     {
@@ -932,8 +1031,7 @@ static const RollLine ROLL[] = {
 #define ROLL_N (sizeof(ROLL) / sizeof(ROLL[0]))
 static void creditsRoll(void)              // va tras castShow: la musica del menu ya suena
 {
-    titleGfx();
-    VDP_clearPlane(BG_B, TRUE);                    // fondo negro (color de fondo = PAL0[0])
+    titleBlack();                                  // fondo negro (color de fondo = PAL0[0])
     const s16 stopAt = 224 + (ROLL_N - 1) * 8 - 108;   // la ultima linea queda en la linea 108 (centro)
     u16 written = 0;
     s16 sc = 0; u8 t = 0;
@@ -982,8 +1080,8 @@ static void creditsRoll(void)              // va tras castShow: la musica del me
 // ---------------- opciones ----------------
 // Etiqueta en morado y valor en rojo (rojo2 el de la linea elegida), con el triangulo delante de la elegida. Izq/der cambia el valor,
 // A/C/START entra en las acciones, B vuelve. Se guardan en la SRAM al salir.
-enum { OP_LANG, OP_MUSIC, OP_SFX, OP_DIFF, OP_BUTTONS, OP_UPJUMP, OP_TEST, OP_INTRO, OP_CLEAR, OP_BACK, OP_COUNT };
-#define OPT_ROW0 9
+enum { OP_LANG, OP_MUSIC, OP_SFX, OP_DIFF, OP_BUTTONS, OP_UPJUMP, OP_MD, OP_TEST, OP_INTRO, OP_CLEAR, OP_BACK, OP_COUNT };
+#define OPT_ROW0 9           // 11 lineas: filas 9..19
 #define OPT_LCOL 6
 #define OPT_VCOL 21
 static const SongDef* const TEST_SONGS[3] = { &song_menu, &song_ingame, &song_intro };
@@ -998,6 +1096,7 @@ static void optValue(u8 item, bool sel)
         case OP_DIFF: v = TX(opt.diff == 0 ? T_O_EASY : opt.diff == 1 ? T_O_NORMAL : T_O_HARD); break;
         case OP_BUTTONS: b[0] = opt.swap ? 'B' : 'A'; b[1] = ' '; b[2] = '/'; b[3] = ' '; b[4] = opt.swap ? 'A' : 'B'; b[5] = 0; break;
         case OP_UPJUMP: v = TX(opt.upjump ? T_O_ON : T_O_OFF); break;
+        case OP_MD: v = TX(opt.md ? T_O_ON : T_O_OFF); break;
         case OP_TEST:
         {
             const char* w = TX(testSel < 3 ? T_O_SONG : T_O_FX); u8 n = 0;
@@ -1014,7 +1113,7 @@ static void optValue(u8 item, bool sel)
 }
 static void optDraw(u8 sel)
 {
-    static const u16 LABEL[OP_COUNT] = { T_O_LANGUAGE, T_O_MUSIC, T_O_SFX, T_O_DIFFICULTY, T_O_BUTTONS, T_O_UPJUMP, T_O_SOUNDTEST, T_O_INTRO, T_O_CLEAR, T_O_BACK };
+    static const u16 LABEL[OP_COUNT] = { T_O_LANGUAGE, T_O_MUSIC, T_O_SFX, T_O_DIFFICULTY, T_O_BUTTONS, T_O_UPJUMP, T_O_MDMODE, T_O_SOUNDTEST, T_O_INTRO, T_O_CLEAR, T_O_BACK };
     for (u8 r = 6; r < 28; r++) titleRow(r);
     titleCenter(TX(T_O_TITLE), 7, C_GREEN);
     for (u8 i = 0; i < OP_COUNT; i++)
@@ -1045,6 +1144,7 @@ static void optionsScreen(void)
     u8 sel = 0; u16 prev = 0xFFFF;
     bool songChanged = FALSE, musicOn = TRUE;
     optDraw(sel);
+    fadeIn();
     for (;;)
     {
         frameEnd();
@@ -1066,6 +1166,7 @@ static void optionsScreen(void)
                 case OP_DIFF: opt.diff = (opt.diff + 3 + d) % 3; break;
                 case OP_BUTTONS: opt.swap ^= 1; break;
                 case OP_UPJUMP: opt.upjump ^= 1; break;
+                case OP_MD: opt.md ^= 1; break;
                 case OP_TEST:
                     testSel = (testSel + 3 + NUM_FX + d) % (3 + NUM_FX);
                     if (testSel >= 3 && musicOn) { soundStop(); musicOn = FALSE; songChanged = TRUE; }     // en los efectos, sin musica (la del menu vuelve al salir)
@@ -1082,9 +1183,9 @@ static void optionsScreen(void)
         }
         else if (sel == OP_INTRO)
         {
-            introPlay(); cpcEnd();
+            fadeOut(); introPlay(); cpcEnd();
             titleGfx(); songPlay(&song_menu); songChanged = FALSE; musicOn = TRUE;
-            optDraw(sel); prev = 0xFFFF;
+            optDraw(sel); fadeIn(); prev = 0xFFFF;
         }
         else if (sel == OP_CLEAR)
         {
@@ -1136,6 +1237,7 @@ static void titleScreen(void)
     creditsRoll();              // prueba: creditos finales
 #endif
     titleDraw(sel);
+    fadeIn();
 #ifdef TEST_TITLEAUTO
     u16 af = 0;
 #endif
@@ -1149,8 +1251,8 @@ static void titleScreen(void)
         if (j) idle = 0;
         else if (++idle >= 1500)                 // 30 s sin tocar nada: la intro (como la demo de los juegos de consola)
         {
-            introPlay(); cpcEnd();
-            soundStop(); titleGfx(); songPlay(&song_menu); titleDraw(sel);
+            fadeOut(); introPlay(); cpcEnd();
+            soundStop(); titleGfx(); songPlay(&song_menu); titleDraw(sel); fadeIn();
             idle = 0; prev = 0xFFFF; continue;
         }
         if (!e) continue;
@@ -1169,8 +1271,10 @@ static void titleScreen(void)
         if (!(e & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START))) continue;
         if (sel == 0) break;
         fxPlay(FX_MENU_ESC);
+        fadeOut();
         if (sel == 1) optionsScreen(); else creditsScreen(FALSE);
-        titleGfx(); titleDraw(sel); prev = 0xFFFF; idle = 0;
+        fadeOut();
+        titleGfx(); titleDraw(sel); fadeIn(); prev = 0xFFFF; idle = 0;
     }
     // START GAME: parpadeo rapido del original (~3 s) con FX_press_fire
     fxPlay(FX_PRESS_FIRE);
@@ -1180,6 +1284,7 @@ static void titleScreen(void)
         if (k & 1) menuItem(TX(T_M_START), menuCol(), 11, TRUE);
         else VDP_clearTileMapRect(BG_A, 0, 11, 40, 1);
     }
+    fadeOut();
     VDP_clearPlane(BG_A, TRUE);
 }
 
@@ -1191,6 +1296,9 @@ int main(bool hardReset)
     optLoad();
 #ifdef TEST_LANG
     opt.lang = TEST_LANG;
+#endif
+#ifdef TEST_MD
+    opt.md = 1;                 // prueba: MODO MD activado
 #endif
     ntsc = !IS_PAL_SYSTEM;
     SPR_init();
@@ -1264,6 +1372,7 @@ int main(bool hardReset)
     Sprite* portrait = SPR_addSprite(&hero, 12, 16, TILE_ATTR(PAL2, TRUE, FALSE, FALSE));
     SPR_setAutoAnimation(portrait, FALSE); SPR_setAnim(portrait, 1); SPR_setFrame(portrait, 3);
     gHeroSpr = spr; gPortrait = portrait;
+    SPR_update(); fadeIn();                  // MODO MD: la partida aparece con un fundido
 
     while (TRUE)
     {
@@ -1325,7 +1434,7 @@ int main(bool hardReset)
             if (prevStart && !startUsed)
             {
                 if (startC && devMode) { dbgScreen = !dbgScreen; dbgDraw(); }            // START + C: numero de pantalla (depuracion)
-                else if (!dead) { if (pauseMenu()) gameOver = TRUE; hudDirty = TRUE; }       // START: pausa
+                else if (!dead) { if (pauseMenu()) { fadeOut(); gameOver = TRUE; } hudDirty = TRUE; }       // START: pausa
             }
             startUsed = FALSE; startC = FALSE;
         }
@@ -1838,7 +1947,7 @@ int main(bool hardReset)
                 VDP_setHorizontalScroll(BG_B, 0);
                 for (u8 g = 0; g < 9; g++) hudPut(hud_gameover[g], 16 + g, 14);
             }
-            else if (deadT >= 400) gameOver = TRUE;                                     // 150 + 250 pasos (original)
+            else if (deadT >= 400) { fadeOut(); gameOver = TRUE; }                                     // 150 + 250 pasos (original)
         }
         if (hudDirty) { hudUpdate(hp); hudDirty = FALSE; }
 
@@ -1877,6 +1986,7 @@ int main(bool hardReset)
             VDP_setHorizontalScroll(BG_B, shakeT ? ((shakeT & 1) ? 3 : -3) : 0);
         }
         lightUpdate();
+        flakesUpdate();
         SPR_update();
         frameEnd();
         if (gameOver) break;
