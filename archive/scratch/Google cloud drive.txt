@@ -1,0 +1,5 @@
+
+"He creado el archivo `CONTEXTO_GRAFICOS.md` con la ingeniería inversa que hemos hecho de los sprites. Úsalo como referencia absoluta. Quiero que ejecutes el script de Python que hay dentro para generar el archivo `assets.c` con los gráficos finales del heroe y que implementes la función de dibujado en `main.c`."
+
+Posteriormente convierte el archivo almeja.bin. Según H Bloques1KB.asm, los enemigos estándar miden 4 bytes de ancho (8 píxeles). Genera el array C usando generate_simple_c."
+"Analiza H Bloques1KB.asm y H Binarios.asm. Busca las constantes de dimensiones (como _4x16) asociadas a los enemigos y usa esos valores para configurar el script de conversión automáticamente."

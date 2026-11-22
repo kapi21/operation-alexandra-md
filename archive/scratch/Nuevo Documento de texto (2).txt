@@ -1,0 +1,61 @@
+Haz lo que yo te diga
+1. Interpretación de los Datos
+Los archivos contienen patrones repetitivos que corresponden al Modo 0 de Amstrad CPC:
+
+hero-inf-der.bin: Contiene la mitad inferior derecha del personaje. He detectado secuencias como ”Ã×²À€ i×óÑÀÀ y ”Ã4, ”Ã<. 
+En Modo 0, cada uno de estos caracteres/bytes representa 2 píxeles con una profundidad de 4 bits (16 colores).
+
+hero-sup-izq.bin: Es mucho más pequeño y ligero, con secuencias como 0}K h%%<. Esto sugiere que la parte superior izquierda del sprite tiene más zonas vacías (transparentes) o colores uniformes (como el casco o el pelo del héroe).
+
+2. El problema del "Entrelazado"
+En el código fuente que estás analizando, verás que el Amstrad no dibuja el sprite de forma lineal. Si intentas cargar estos archivos directamente en la Master System, verás "ruido" visual. Esto se debe a que:
+
+CPC: Los bytes están organizados para el "interleaving" del CRTC (saltos de 2048 bytes entre líneas de escaneo).
+
+SMS: Necesita que los datos estén en bitplanes. Un píxel de color 15 (1111 en binario) se reparte en 4 bytes distintos.
+
+3. Estrategia de Conversión para tu IDE
+Usa el script de conversión que traduce el "desorden" del CPC al formato de tiles de la Master System. Esto hace que decodifique el Modo 0 y me genere un archivo .h con los arrays de bytes listos para usar con la función SMS_loadTiles de DevKitSMS." Lo tienes en la raiz del  programa. : script_conversion.py
+
+4. Próximo Paso en la Master System
+Como tienes los archivos divididos, la mejor forma de reconstruir al héroe en la SMS es mediante un Meta-Sprite:
+
+
+1-Carga los Tiles: Usa SMS_loadTiles para meter los datos de hero-sup-izq y hero-inf-der en la VRAM.
+
+2-Define el Meta-Sprite: Crea una función que dibuje 4 sprites de hardware (8x16 o 16x16) pegados entre sí.
+
+Especificaciones de Conversión: Alexandra Port
+Naturaleza de los archivos:
+
+Los archivos .bin son volcados de memoria de Amstrad CPC en Mode 0.
++1
+
+
+hero-inf-der.bin contiene la mitad inferior derecha del sprite.
+
+
+hero-sup-izq.bin contiene la mitad superior izquierda.
++1
+
+Reglas de Decodificación (Z80 CPC a SMS):
+
+Formato de Píxel: El modo 0 usa nibbles entrelazados. Para cada byte, extrae dos píxeles usando la máscara:
+
+Píxel 1: Bits 7, 3, 5, 1.
+
+Píxel 2: Bits 6, 2, 4, 0.
+
+Transformación a SMS: Convierte los píxeles a 4-bit Bitplanes. La Master System requiere 4 planos por cada bloque de 8x8 tiles.
+
+Configuración de Sprites: Usaremos el modo 8x16 de la Master System para reconstruir al héroe.
+
+El código para el Meta-Sprite (C para DevKitSMS)
+Usando el codigo de main.c que estan en la raiz del progrma. Este código asume que has convertido los binarios a un array de tiles (usando el script de Python que mencionamos antes).
+
+Genera hero_data.h convirtiendo los archivos hero-sup-izq.bin y hero-inf-der.bin a formato C usando la fórmula de bits de Amstrad Mode 0
+
+Una vez que veas al héroe en pantalla (aunque sea estático), lo siguiente es la Paleta. El Amstrad usa unos colores muy específicos que en la SMS pueden verse distintos.
+hay que entender que el Amstrad CPC usa una paleta de 27 colores fijos, mientras que la Master System tiene 64. Operation Alexandra utiliza una estética muy específica: grises industriales, azules gélidos y rojos de alerta.Aquí tienes la tabla de conversión de la paleta original del juego a los valores hexadecimales que entiende el VDP de la Master System. ARchivo en raiz del programa "Portando Colores de Amstrad a Master System.xlsx"
+
+Crea un archivo palette.h que contenga una función void setup_palette(). Usa los valores de color de la Master System para recrear la estética fría de Operation Alexandra. Utiliza la función SMS_setSpritePaletteColor(index, color) del DevKitSMS para definir los 16 colores del héroe basándote en la tabla de conversión de 27 colores de CPC

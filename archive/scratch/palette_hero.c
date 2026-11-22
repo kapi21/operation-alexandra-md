@@ -1,0 +1,18 @@
+const unsigned char palette_hero[] = {
+    0x00, // 00: Transparente (Fondo)
+    0x00, // 01: Negro (Bordes del traje / Sombras profundas)
+    0x02, // 02: Rojo Oscuro (Sombras del casco/visor)
+    0x03, // 03: Rojo Brillante (Visor encendido / Luces)
+    0x15, // 04: Gris Oscuro (Partes mecánicas / Articulaciones)
+    0x2A, // 05: Gris Medio (Cuerpo del traje)
+    0x3F, // 06: Blanco Brillante (Brillos metálicos máximos)
+    0x03, // 07: Azul Oscuro (Detalles internos o sombras frías)
+    0x30, // 08: Azul Brillante (Si lleva algún led azul)
+    0x0A, // 09: Ocre/Naranja Oscuro (Detalles oxidados o cuero)
+    0x0F, // 10: Naranja/Piel (Si se le ve la cara en algún frame)
+    0x08, // 11: Verde Oscuro (Camuflaje o sombras)
+    0x0C, // 12: Verde Brillante (Luces de estado)
+    0x32, // 13: Malva (Reflejos raros)
+    0x38, // 14: Azul Cielo (Reflejos cristal)
+    0x0B  // 15: Cian Oscuro (Sombra metal frío)
+};

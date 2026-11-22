@@ -1,0 +1,191 @@
+"""Sonido del original (Arkos Tracker 1 / AY) -> PSG SN76489 de la Mega Drive.  Genera ports/md/src/sound_data.c/.h
+Ejecuta el reproductor del original (tools/arkos.py) fotograma a fotograma (50 Hz) y convierte los registros del AY a
+registros ya "prerenderizados": musica en PSG, 7 bytes por fotograma (3 tonos de 2 bytes + ruido de 1 byte); efectos en FM (YM2612),
+4 bytes por fotograma: frecuencia FM u16 (bits 11-13 bloque, 0-10 F-number), nivel TL (0 = max, 127 = silencio) y ruido PSG (1 byte).
+  tono (u16): bits 0-9 periodo SN (1..1023), bits 10-13 atenuacion (0 = maximo, 15 = silencio)
+  ruido (u8): bits 0-1 frecuencia (0 alta, 1 media, 2 baja), bit 2 = 1 ruido blanco, bits 4-7 atenuacion (15 = sin ruido)
+Uso (raiz): py -3.11 tools/export_md_sound.py
+"""
+import os, re, sys
+sys.path.insert(0, os.path.dirname(__file__))
+import arkos
+
+BASE = "operation-alexandra/project/"
+RATIO = 3579545 / 32 / (1000000 / 16)          # periodo SN = periodo AY * RATIO (AY de la CPC a 1 MHz, PSG a 3,58 MHz)
+
+def att_of(v):                                  # volumen AY 0..15 (~3 dB/paso) -> atenuacion SN (2 dB/paso)
+    if v <= 0: return 15
+    return min(15, round((15 - min(v, 15)) * 1.5))
+
+def tone_of(R, vol, ch):
+    on = not (R[7] >> ch) & 1
+    p = R[2 * ch] | (R[2 * ch + 1] << 8)
+    if not on or vol[ch] <= 0 or p <= 2: return 0xF << 10 | 1      # sin tono (periodos <=2 = ultrasonido)
+    n = round(p * RATIO)
+    while n > 1023: n = (n + 1) // 2           # fuera de rango por debajo de 109 Hz: una octava mas aguda
+    return (att_of(vol[ch]) << 10) | max(1, n)
+
+def noise_of(R, vol):
+    best = 0
+    for ch in range(3):
+        if not (R[7] >> (3 + ch)) & 1 and vol[ch] > 0: best = max(best, vol[ch])
+    if not best: return 0xF0
+    p = max(1, R[6] & 31)
+    f = 62500 / p                               # Hz
+    rate = 0 if f >= 5200 else 1 if f >= 2600 else 2
+    return (att_of(best) << 4) | 4 | rate
+
+def render(p, frames):
+    rows = []
+    for _ in range(frames):
+        r = p.frame()
+        rows.append((r, list(p.vol)))
+    return rows
+
+YM_CLOCK = 7670453
+def fm_freq(period):                            # periodo AY -> (bloque<<11 | fnum) del YM2612
+    f = min(62500 / period, 9000.0)
+    base = 144 * f * (1 << 20) / YM_CLOCK
+    for b in range(8):
+        fn = base / (2 ** (b - 1))
+        if fn < 2048: return (b << 11) | max(1, int(round(fn)))
+    return (7 << 11) | 2047
+
+MUSIC_TL_BASE = 10                              # la musica algo mas baja que los efectos (TL base 6)
+def music(name):
+    """Musica en FM (YM2612): 10 bytes por fotograma = 3 canales x (freq u16, TL | 0x80 si hay que re-disparar la nota) + ruido PSG (1 byte)."""
+    sg = arkos.load(BASE + "musica/" + name)
+    p = arkos.Player(sg); p.init_music()
+    out = []; loop_start = None
+    while True:
+        r = p.frame()
+        if p.song_loops == 1 and loop_start is None: loop_start = len(out)
+        if p.song_loops == 2: break
+        out.append((r, list(p.vol)))
+        if len(out) > 20000: raise RuntimeError("la cancion no cierra el bucle")
+    data = bytearray()
+    last_fr = [fm_freq(300)] * 3; prev_v = [0, 0, 0]
+    for r, vol in out:
+        for ch in range(3):
+            per = r[2 * ch] | (r[2 * ch + 1] << 8)
+            on = not (r[7] >> ch) & 1 and vol[ch] > 0 and per > 7
+            if on:
+                last_fr[ch] = fm_freq(per)
+                tl = max(0, min(126, (15 - min(vol[ch], 15)) * 4 + MUSIC_TL_BASE))
+                retrig = prev_v[ch] == 0 or vol[ch] >= prev_v[ch] + 3
+                prev_v[ch] = vol[ch]
+            else:
+                tl = 127; retrig = False; prev_v[ch] = 0
+            data += bytes((last_fr[ch] & 255, last_fr[ch] >> 8, tl | (0x80 if retrig else 0)))
+        data.append(noise_of(r, vol))
+    return data, len(out), loop_start
+
+def parse_sonidos():
+    src = open(BASE + "H Data.asm", encoding="latin-1").read()
+    body = src.split("SONIDOS", 1)[1]
+    out = []
+    for line in body.splitlines():
+        m = re.match(r"\s*db\s+(\d+)\s*,\s*%(\d+)\s*OR\s*(\d+)", line, re.I)
+        if m: out.append((int(m.group(1)), int(m.group(2), 2) >> 6, int(m.group(3))))
+        elif out and line.strip() == "": break
+    return out
+
+FX_EXTRA_ATT = {5: 3, 6: 3, 17: -5, 13: -2, 14: -2}   # disparos enemigos: 3 pasos (~6 dB) menos; texto del HUD (17) mucho mas alto (quedaba tapado por la musica); coger/usar objeto algo mas alto
+
+def fm_tl(vol, extra_att):                      # volumen AY (3 dB/paso) -> TL (0,75 dB/paso); extra_att en pasos de 2 dB del PSG
+    if vol <= 0: return 127
+    return max(0, min(126, (15 - min(vol, 15)) * 4 + 6 + extra_att * 3))
+
+def fx_streams_fm():
+    sg = arkos.load(BASE + "musica/ER-FX.bin")
+    res = []
+    for note, ch, ins in parse_sonidos():
+        i = len(res); extra = FX_EXTRA_ATT.get(i, 0)
+        p = arkos.Player(sg); p.init_sfx(); p.sfx_play(ch, ins, 15, note)
+        data = bytearray(); n = 0
+        while p.sfx[ch]['instr'] and n < 600:
+            r = p.frame(); vol = list(p.vol); n += 1
+            per = r[2 * ch] | (r[2 * ch + 1] << 8)
+            tone_on = not (r[7] >> ch) & 1 and vol[ch] > 0 and per > 7
+            fr = fm_freq(per) if tone_on else (data[-4] | (data[-3] << 8) if data else fm_freq(300))
+            tl = fm_tl(vol[ch], extra) if tone_on else 127
+            nz = noise_of(r, vol)
+            if (nz >> 4) != 15: nz = (max(0, min(15, (nz >> 4) + extra)) << 4) | (nz & 15)
+            data += bytes((fr & 255, fr >> 8, tl, nz))
+        res.append((ch, n, data))
+    return res
+
+def synth_boom(frames, f0, f1, tl0, tl1, att0, hold, seed):
+    """Explosion de GAS sintetizada (no esta en el original): casi todo ruido blanco con estallido inicial al maximo, rugido que se mantiene
+    `hold` fotogramas con chisporroteo (volumen y frecuencia del ruido irregulares) y luego se apaga; debajo, un retumbo FM grave que casi no
+    cambia de tono (f0 -> f1 Hz, rango corto: un barrido grande suena a laser) y un golpe seco en los 2 primeros fotogramas."""
+    import random
+    rng = random.Random(seed)
+    data = bytearray()
+    for t in range(frames):
+        k = t / (frames - 1)
+        f = 140 if t < 2 else f0 + (f1 - f0) * k
+        fr = fm_freq(62500 / f)
+        tl = int(round(tl0 + (tl1 - tl0) * k ** 1.3)) if t >= 2 else 0
+        if t < hold: base = att0 + 1.5 * (t / hold)                       # estallido y rugido
+        else: base = att0 + 1.5 + (15 - att0 - 1.5) * ((t - hold) / (frames - 1 - hold)) ** 1.1
+        att = int(round(base + (rng.choice((0, 0, 1, 2, 3)) if t >= 2 else 0)))   # chisporroteo
+        if t >= frames - 3: att = 15
+        rate = 0 if t < 3 else (rng.choice((1, 1, 2, 2, 0)) if t < hold + 6 else 2)
+        nz = 0xF0 if att >= 15 else (att << 4) | 4 | rate
+        data += bytes((fr & 255, fr >> 8, min(126, tl), nz))
+    return data
+
+BOOMS = {3: (30, 70, 55, 14, 80, 0, 12, 3),               # explosion pequena (babosa, rana, disparador)
+         4: (56, 60, 40, 8, 85, 0, 24, 4),                # explosion grande (almeja, planta, torreta, pulpo, bombona)
+         20: (96, 50, 32, 4, 90, 0, 44, 5)}               # muerte del heroe (se toca junto a la grande)
+
+def fx_streams():
+    sg = arkos.load(BASE + "musica/ER-FX.bin")
+    res = []
+    for note, ch, ins in parse_sonidos():
+        p = arkos.Player(sg); p.init_sfx(); p.sfx_play(ch, ins, 15, note)
+        data = bytearray(); n = 0
+        while p.sfx[ch]['instr'] and n < 600:
+            r = p.frame(); vol = list(p.vol)
+            t = tone_of(r, vol, ch); nz = noise_of(r, vol); n += 1
+            extra = FX_EXTRA_ATT.get(len(res), 0)
+            if extra:
+                a = max(0, min(15, ((t >> 10) & 15) + extra)) if ((t >> 10) & 15) != 15 else 15
+                t = (t & 0x3FF) | (a << 10)
+                if (nz >> 4) != 15: nz = (max(0, min(15, (nz >> 4) + extra)) << 4) | (nz & 15)
+            data += bytes((t & 255, t >> 8)); data.append(nz)
+        res.append((ch, n, data))
+    return res
+
+def carr(name, data, typ="u8"):
+    return f"const {typ} {name}[{len(data)}] = {{" + ",".join(str(b) for b in data) + "};\n"
+
+SONG_PATCH = {'menu': '4,3,5', 'ingame': '5,3,4'}     # parches de musica (3 bajo, 4 lead, 5 pad) por canal AY: el canal 1 es siempre el bajo
+
+def main():
+    fx = fx_streams_fm()
+    for i, (n, f0, f1, tl0, tl1, a0, hold, seed) in sorted(BOOMS.items()):
+        d = synth_boom(n, f0, f1, tl0, tl1, a0, hold, seed)
+        if i < len(fx): fx[i] = (fx[i][0], n, d)
+        else: fx.append((0, n, d))
+    h = open("ports/md/src/sound_data.h", "w"); c = open("ports/md/src/sound_data.c", "w")
+    h.write("#ifndef SOUND_DATA_H\n#define SOUND_DATA_H\n#include <genesis.h>\n"
+            "// Generado por tools/export_md_sound.py. Musica: 7 bytes por fotograma (3 tonos u16 + ruido u8); efectos: 3 bytes (tono u16 del canal + ruido u8)\n"
+            "typedef struct { const u8* data; u16 frames; u16 loopTo; u8 patch[3]; } SongDef;   // musica FM: 10 bytes por fotograma; patch = parche FM de cada canal\n"
+            "typedef struct { const u8* data; u16 frames; u8 ch; } FxDef;\n"
+            f"#define NUM_FX {len(fx)}\nextern const SongDef song_menu, song_ingame;\nextern const FxDef fxs[NUM_FX];\n#endif\n")
+    c.write('// Generado por tools/export_md_sound.py\n#include "sound_data.h"\n')
+    for key, name in (("menu", "ER-Menu.bin"), ("ingame", "ER-ingame.bin")):
+        d, n, ls = music(name)
+        print(name, n, "fotogramas (", n / 50, "s ), bucle en", ls, "bytes", len(d))
+        c.write(carr("song_" + key + "_data", d))
+        c.write(f"const SongDef song_{key} = {{ song_{key}_data, {n}, {ls}, {{{SONG_PATCH[key]}}} }};\n")
+    for i, (ch, n, d) in enumerate(fx):
+        c.write(carr(f"fx{i}_data", d))
+    c.write("const FxDef fxs[NUM_FX] = {" + ",".join(f"{{fx{i}_data,{n},{ch}}}" for i, (ch, n, d) in enumerate(fx)) + "};\n")
+    print("efectos:", [(i, n, ch) for i, (ch, n, d) in enumerate(fx)])
+    h.close(); c.close()
+
+if __name__ == "__main__":
+    main()
