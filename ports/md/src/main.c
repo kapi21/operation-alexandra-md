@@ -563,7 +563,7 @@ static void endText(const char* s, u8 col, u8 row)          // Imprime_Texto del
 static Sprite *gPortrait = NULL;
 static bool gameOver = FALSE;      // la partida ha terminado (muerte o final): el bucle principal vuelve al titulo
 
-static void creditsScreen(bool ending);
+static void creditsRoll(void);
 static void endScreen(void)                // pantalla 50 + textos finales, sin HUD; con una tecla reinicia
 {
     SPR_setVisibility(gHeroSpr, HIDDEN); SPR_setVisibility(gPortrait, HIDDEN);
@@ -579,7 +579,7 @@ static void endScreen(void)                // pantalla 50 + textos finales, sin 
 #endif
     while (JOY_readJoypad(JOY_1) & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START)) frameEnd();
     while (!(JOY_readJoypad(JOY_1) & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START))) frameEnd();
-    creditsScreen(TRUE);                   // creditos finales
+    creditsRoll();                         // creditos finales (rodillo)
     gameOver = TRUE;
 }
 
@@ -825,6 +825,66 @@ static void creditsScreen(bool ending)
     waitRelease();
 }
 
+// ---------------- creditos finales: rodillo que sube sobre fondo negro (tras la pantalla final) ----------------
+// El plano A tiene 32 filas y se ven 28: cada linea se escribe en su fila justo antes de entrar por abajo (la fila que reutiliza
+// salio por arriba hace rato). Sube 1 px cada 2 pasos (25 px/s); con un boton pulsado va 8 veces mas rapido. Se para con
+// "THANKS FOR PLAYING!" en el centro y espera un boton.
+typedef struct { u16 id; const char* s; u8 color; } RollLine;      // id = texto traducido (o 0xFFFF y s fijo); s = NULL e id 0xFFFF: linea en blanco
+#define RL_T(id, c) { id, NULL, c }
+#define RL_S(s, c)  { 0xFFFF, s, c }
+#define RL_GAP      { 0xFFFF, NULL, 0 }
+static const RollLine ROLL[] = {
+    RL_S("OPERATION ALEXANDRA", C_RED2), RL_GAP, RL_GAP,
+    RL_T(T_C_ORIGINAL, C_GREEN), RL_GAP,
+    RL_T(T_C_PROGRAM, C_PURPLE), RL_S("JGNAVARRO", C_RED1), RL_GAP,
+    RL_T(T_C_GFX, C_PURPLE), RL_S("AZICUETANO", C_RED1), RL_GAP,
+    RL_T(T_C_SOUND, C_PURPLE), RL_S("MCKLAIN", C_RED1), RL_GAP,
+    RL_T(T_C_TESTING, C_PURPLE), RL_S("BLACKMORES", C_RED1), RL_S("JGONZA", C_RED1), RL_S("METR81", C_RED1), RL_S("POMEZ666", C_RED1), RL_GAP,
+    RL_S("COPYRIGHT 2018 4MHZ", C_PURPLE), RL_GAP, RL_GAP, RL_GAP,
+    RL_T(T_C_MD, C_GREEN), RL_S("KAPITOSTES 2026", C_RED2), RL_GAP, RL_GAP, RL_GAP, RL_GAP,
+    RL_T(T_C_THANKS, C_RED2),
+};
+#define ROLL_N (sizeof(ROLL) / sizeof(ROLL[0]))
+static void creditsRoll(void)
+{
+    soundStop();
+    titleGfx();
+    VDP_clearPlane(BG_B, TRUE);                    // fondo negro (color de fondo = PAL0[0])
+    songPlay(&song_menu);
+    const s16 stopAt = 224 + (ROLL_N - 1) * 8 - 108;   // la ultima linea queda en la linea 108 (centro)
+    u16 written = 0;
+    s16 sc = 0; u8 t = 0;
+    VDP_setVerticalScroll(BG_A, 0);
+    waitRelease();
+    while (sc < stopAt)
+    {
+        // escribir las lineas que estan a punto de entrar (contenido en y = 224 + i*8, fila del plano = (28 + i) & 31)
+        while ((s16) written * 8 <= sc + 16)          // pasada la ultima linea se siguen limpiando filas (si no, reapareceria el principio)
+        {
+            u8 row = (28 + written) & 31;
+            VDP_clearTileMapRect(BG_A, 0, row, 40, 1);
+            if (written < ROLL_N)
+            {
+                const RollLine* l = &ROLL[written];
+                const char* s = (l->id != 0xFFFF) ? TX(l->id) : l->s;
+                if (s) titleCenter(s, row, l->color);
+            }
+            written++;
+        }
+        frameEnd();
+        bool fast = (JOY_readJoypad(JOY_1) & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START)) != 0;
+        if (fast) sc += 4; else if (++t >= 2) { t = 0; sc++; }
+        if (sc > stopAt) sc = stopAt;
+        VDP_setVerticalScroll(BG_A, sc);
+    }
+    waitRelease();
+    while (!(JOY_readJoypad(JOY_1) & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START))) frameEnd();
+    fxPlay(FX_MENU_ESC);
+    waitRelease();
+    VDP_clearPlane(BG_A, TRUE);
+    VDP_setVerticalScroll(BG_A, 0);
+}
+
 // ---------------- opciones ----------------
 // Etiqueta en morado y valor en rojo (rojo2 el de la linea elegida), con el triangulo delante de la elegida. Izq/der cambia el valor,
 // A/C/START entra en las acciones, B vuelve. Se guardan en la SRAM al salir.
@@ -976,6 +1036,9 @@ static void titleScreen(void)
 #endif
 #ifdef TEST_CREDITS
     creditsScreen(FALSE);
+#endif
+#ifdef TEST_ROLL
+    creditsRoll();              // prueba: creditos finales
 #endif
     titleDraw(sel);
 #ifdef TEST_TITLEAUTO
