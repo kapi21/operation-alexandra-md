@@ -10,6 +10,7 @@ Pantalla de carga e intro del original · título con BEST/LAST SCORE y "MD VERS
 - **Estadísticas al final**: tiempo de partida, enemigos eliminados y objetos encontrados; "mejor tiempo" en la SRAM.
 - **Continuar** al morir desde la última pantalla manteniendo los objetos (quizá solo en fácil; el original es una vida).
 - **Versión release**: hecho v0.9 (cabecera, checksum, versión en el título, `release/README.txt`). Falta probar en consola NTSC y en varios emuladores.
+- **Versión MSU-MD** (preguntado el 22-nov): música en calidad CD con el Mega CD o una Mega EverDrive Pro, a partir de los MP3 oficiales del original (`operation-alexandra/music/`: intro, menú y juego). Integrar el driver MSU-MD (pistas con bucle), dejar la FM como alternativa si no hay CD (misma ROM) y quizá una opción "MÚSICA: FM / CD". Se distribuye como ROM + `.cue` + pistas de audio. Los efectos siguen en FM/PSG. La música es de McKlain: incluirlo en el permiso de 4MHz.
 - **Cartucho físico**: ROM de 768 KB + SRAM en placa reproducible, con carátula y manual a partir del original.
 - Revisar las traducciones al francés con alguien nativo.
 - Afinar de oído los timbres FM con la prueba de sonido.
