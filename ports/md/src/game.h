@@ -5,7 +5,7 @@
 #include "lang_data.h"
 // Lo que comparten main.c (la partida) con menus.c (titulo, opciones, creditos, estadisticas) e intro.c
 
-#define GAME_VERSION "1.3"          // tambien en la cabecera (src/boot/rom_head.c) y en release/README.txt
+#define GAME_VERSION "1.4"          // tambien en la cabecera (src/boot/rom_head.c) y en release/README.txt
 
 // VRAM: HUD desde TILE_USER_INDEX, fondo de la pantalla detras, fuente del titulo 160 tiles mas alla (el mapa de la pausa la pisa)
 #define HUD_TILE_BASE   TILE_USER_INDEX
@@ -36,6 +36,7 @@ void frameEnd(void);                 // fin de paso: vblank (50 pasos/s tambien 
 void fadeOut(void);
 void fadeIn(void);
 void loadScreen(u8 n);
+const SpriteDefinition* sprDef(const SpriteDefinition* d);   // MODO MD: la version del sprite con el contorno suavizado
 void clearActors(void);
 bool mapSeen(u8 n);
 void hiSave(void);

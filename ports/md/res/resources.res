@@ -19,3 +19,24 @@ SPRITE explo2 "explo2.png" 2 2 NONE 4
 SPRITE bombona "bombona.png" 2 2 NONE 8
 SPRITE bombona_w "bombona_w.png" 2 2 NONE 8
 SPRITE snow "snow.png" 1 1 NONE 0
+// --- MODO MD: contorno suavizado (tools/refine_sprites_md.py) ---
+SPRITE hero_md "hero_md.png" 3 3 NONE 6
+SPRITE babosa_md "babosa_md.png" 2 1 NONE 8
+SPRITE explo_md "explo_md.png" 2 1 NONE 4
+SPRITE rana_md "rana_md.png" 2 1 NONE 8
+SPRITE almeja_md "almeja_md.png" 2 2 NONE 8
+SPRITE disparador_md "disparador_md.png" 2 1 NONE 8
+SPRITE babosa_w_md "babosa_w_md.png" 2 1 NONE 8
+SPRITE almeja_w_md "almeja_w_md.png" 2 2 NONE 8
+SPRITE disparador_w_md "disparador_w_md.png" 2 1 NONE 8
+SPRITE planta_md "planta_md.png" 2 2 NONE 8
+SPRITE torreta_md "torreta_md.png" 2 2 NONE 8
+SPRITE planta_w_md "planta_w_md.png" 2 2 NONE 8
+SPRITE torreta_w_md "torreta_w_md.png" 2 2 NONE 8
+SPRITE pulpo_md "pulpo_md.png" 2 2 NONE 8
+SPRITE pulpo_w_md "pulpo_w_md.png" 2 2 NONE 8
+SPRITE pulpo_aba_md "pulpo_aba_md.png" 2 2 NONE 8
+SPRITE explo2_md "explo2_md.png" 2 2 NONE 4
+SPRITE bombona_md "bombona_md.png" 2 2 NONE 8
+SPRITE bombona_w_md "bombona_w_md.png" 2 2 NONE 8
+// --- fin MODO MD ---

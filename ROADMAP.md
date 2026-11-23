@@ -1,11 +1,12 @@
 # ROADMAP - Operation Alexandra (Mega Drive)
 
-Revisado el 2026-11-23. Versión actual: **v1.3** (`release/operation-alexandra-md-v1.3.bin` + pack MSU-MD). El detalle técnico está en [HANDOFF.md](HANDOFF.md).
+Revisado el 2026-11-23. Versión actual: **v1.4** (`release/operation-alexandra-md-v1.4.bin` + pack MSU-MD). El detalle técnico está en [HANDOFF.md](HANDOFF.md).
 
 ## Hecho y confirmado en consola
 Pantalla de carga e intro del original · título con BEST/LAST SCORE y "MD VERSION KAPITOSTES 2026" · 50 pantallas con su navegación · héroe, salto, disparo corto/largo en 3 direcciones · todos los enemigos (babosa, ranas, almejas, disparador, planta, torretas, pulpos, bombona) · objetos, puertas y sus cadenas (gasolina, válvula, bombona) · textos del protagonista · luz, nieve y rayo · tiles mortales · jefe y pantalla final · muerte y GAME OVER · pausa como el original · puntuación máxima en SRAM · música y efectos en FM · ritmo de 50 Hz en PAL y NTSC · cambio de pantalla rápido · textos en inglés, español y francés · menú del título, opciones guardadas en SRAM y créditos · presentación de personajes y rodillo final · MODO MD (fundidos, penumbra con sombra del VDP, nieve de copos en tres capas) · sonidos nuevos de disparo y puerta · enemigos `_IZQ` arrancando como el original · **mapa en la pausa** (C) · **informe de la misión** con mejor tiempo en SRAM · escenario oculto bajo el HUD.
 
 ## Releases
+- **v1.4** (23-nov): MODO MD con cielo de montañas y nubes con parallax en las pantallas de nieve y contorno suavizado de los sprites; el cambio CD/FM se oye al momento y un RESET corta la pista del CD; código partido en módulos.
 - **v1.3** (23-nov): «MD» junto al logo en la pantalla de carga y en el título; HUD con SALUD / SANTÉ en español y francés; arreglado el parpadeo del menú del título en español.
 - **v1.2** (23-nov): música en calidad CD con MSU-MD (intro, menú y juego) y opción FUENTE MÚSICA CD / FM; sin MSU-MD igual que la v1.1. Probada en la Mega EverDrive Pro (la música del juego y la opción; menú e intro con CD sin probar al cerrar la release).
 - **v1.1** (23-nov): timbres FM afinados de oído y créditos de terceros en el rodillo final.
@@ -30,8 +31,8 @@ Pantalla de carga e intro del original · título con BEST/LAST SCORE y "MD VERS
 - Informe de la misión (23-nov): también al morir; el mejor tiempo solo cuenta al terminar el juego.
 
 ## 3. Ajustes pendientes
-- Limpieza: hecho el 23-nov (modos de prueba en `test.h`, fuera `TEST_DBG`/`TEST_WARPSEQ`; menús en `menus.c`). Se podría seguir partiendo `main.c` (enemigos, HUD/textos).
+- Limpieza: hecho el 23-nov (modos de prueba en `test.h`; menús en `menus.c`; en la v1.4 `main.c` partido en `hud.c`, `mdfx.c`, `save.c` y `pausemap.c`). Lo siguiente sería sacar los enemigos y el jefe de `main.c`.
 
 ## 4. Mejoras MD opcionales
 - Hecho (22-nov, opción MODO MD): fundidos, penumbra con el modo sombra y copos de nieve en dos capas.
-- Pendiente: afinar el suavizado de sprites; parallax de verdad (necesitaría gráficos nuevos en capas).
+- Hecho (v1.4): contorno de los sprites suavizado a la resolución de la MD y cielo con parallax (montañas y nubes) en las pantallas de nieve. Pendiente de ver en consola. Otras ideas: parallax en más pantallas (no tienen cielo: haría falta dibujar fondos nuevos).

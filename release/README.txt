@@ -1,4 +1,4 @@
-OPERATION ALEXANDRA - MEGA DRIVE VERSION  v1.3
+OPERATION ALEXANDRA - MEGA DRIVE VERSION  v1.4
 ==============================================
 
 Port para Sega Mega Drive / Genesis de "Operation Alexandra" (Amstrad CPC, 2018),
@@ -19,7 +19,7 @@ Villena y Urusergi; algoritmo de Magnus Lind). La Tommy Gun es un guino de los a
 
 
 ARCHIVO
-  operation-alexandra-md-v1.3.bin  -  ROM de 768 KB con SRAM (guarda el record y las opciones).
+  operation-alexandra-md-v1.4.bin  -  ROM de 768 KB con SRAM (guarda el record y las opciones).
   Funciona en Mega Drive / Genesis PAL y NTSC (cartucho flash tipo EverDrive) y en emuladores.
   Probado en consola PAL y NTSC (Mega EverDrive Pro), Genesis Plus GX, Kega Fusion, PicoDrive
   y MD.emu (en este ultimo la musica suena mas aguda que en la consola).
@@ -27,7 +27,7 @@ ARCHIVO
 
 
 MUSICA EN CALIDAD CD (MSU-MD)
-  operation-alexandra-md-v1.3-msu.zip contiene la misma ROM (.md), un .cue y tres WAV con la musica
+  operation-alexandra-md-v1.4-msu.zip contiene la misma ROM (.md), un .cue y tres WAV con la musica
   original de McKlain, para Mega EverDrive Pro, Mega SD y equipos con MSU-MD. Copia todo junto a la
   misma carpeta de la tarjeta SD y lanza el .md (el .cue debe llamarse igual que la ROM). En OPCIONES,
   "FUENTE MUSICA" elige CD o FM; sin MSU-MD o sin los WAV el juego suena en FM como siempre. Los
@@ -51,7 +51,8 @@ MENU DEL TITULO
   prueba de sonido, ver la intro y borrar el record.
 
   MODO MD (desactivado por defecto; el juego es entonces como el original):
-  fundidos de pantalla, penumbra con el modo sombra de la Mega Drive y nieve con particulas.
+  fundidos de pantalla, penumbra con el modo sombra de la Mega Drive, nieve con particulas,
+  cielo con montanas y nubes con parallax y sprites con el contorno suavizado.
 
 
 QUE INCLUYE
@@ -65,6 +66,8 @@ QUE INCLUYE
 
 
 CAMBIOS
+  v1.4  MODO MD: en las pantallas de nieve el cielo lleva montanas y nubes con parallax, y los
+        sprites tienen el contorno suavizado. Cambiar CD/FM en las opciones se oye al momento.
   v1.3  "MD" junto al logo en la pantalla de carga y en el titulo; en espanol y frances el
         marcador dice SALUD / SANTE; arreglado un leve parpadeo del menu del titulo en espanol.
   v1.2  Version con musica en calidad CD (MSU-MD): intro, menu y juego a partir de la musica original;
@@ -92,7 +95,8 @@ Magnus Lind). The Tommy Gun is a nod to "Chicago's 30" (Topo Soft, 1988).
 
 Controls: A fire, B jump (also Up, optional), Down crouch, START pause, C in pause = map. Fire/jump can be
 swapped in the options. Options: language (EN/ES/FR), music and sound volume, difficulty,
-buttons, MD MODE (screen fades, hardware shadow lighting, particle snow; off by default),
+buttons, MD MODE (screen fades, hardware shadow lighting, particle snow, parallax mountains and clouds,
+smoothed sprite outlines; off by default),
 sound test, watch intro, clear record. Saves record, options and best time to SRAM.
 CD-quality music (MSU-MD): the zip has the same ROM plus a .cue and three WAV files with McKlain's original
 music, for Mega EverDrive Pro, Mega SD and other MSU-MD devices. Copy everything into the same SD folder and run

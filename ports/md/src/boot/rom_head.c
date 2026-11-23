@@ -12,7 +12,7 @@ const ROMHeader rom_header = {
     "(C)KAPI 2026.NOV",      // formato (C)XXXX AAAA.MMM
     "OPERATION ALEXANDRA - MD VERSION                ",
     "OPERATION ALEXANDRA - MD VERSION                ",
-    "GM 00000000-13",        // -13 = version 1.3 (GAME_VERSION en game.h)
+    "GM 00000000-14",        // -14 = version 1.4 (GAME_VERSION en game.h)
     0x000,
     "JD              ",
     0x00000000,
@@ -28,6 +28,6 @@ const ROMHeader rom_header = {
     0x00200000,
     0x0020FFFF,
     "            ",
-    "MD VERSION KAPITOSTES 2026 V1.3         ",
+    "MD VERSION KAPITOSTES 2026 V1.4         ",
     "JUE             "
 };

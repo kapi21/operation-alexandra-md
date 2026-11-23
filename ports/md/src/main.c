@@ -7,8 +7,10 @@
 #include "sound.h"
 #include "intro.h"
 #include "game.h"
+#include "play.h"
 #include "lang_data.h"
 #include "map_data.h"
+#include "sky_data.h"
 #include "test.h"
 #include "intro_data.h"
 
@@ -25,10 +27,10 @@ static const u8 FALL_DOWN[] = { 2, 4, 4, 6, 6, 8 };   // luego 8 (GRAVEDAD)
 #define FALL_LEN  sizeof(FALL_DOWN)
 
 static u8 shakeT = 0;               // temblor de pantalla de las explosiones grandes de enemigos (fotogramas restantes)
-static u16 sprPal = PAL2;          // paleta de los sprites del juego (PAL1 en las pantallas con efecto de luz, PAL2 en el resto)
+u16 sprPal = PAL2;          // paleta de los sprites del juego (PAL1 en las pantallas con efecto de luz, PAL2 en el resto)
 Sprite* gHeroSpr = NULL;
-static const ScreenDef* cur;     // pantalla actual
-static u8 curN;
+const ScreenDef* cur;     // pantalla actual
+u8 curN;
 static bool bossOn = FALSE, bossDying = FALSE;   // jefe (pantalla 41): torretas lanzadas / sin vida
 static u8 bossHp = 30, bossFlashT = 0;
 static u32 taken = 0;            // bit = ID del objeto (TABLA_OBJETOS del original, pero 1 = ya cogido/usado/abierto)
@@ -93,7 +95,7 @@ static bool solidRow(s16 py, s16 x0, s16 x1)
 
 // estadisticas de la partida (version MD): tiempo en pasos de 50 Hz (cuenta frameEnd mientras 'timing'; sin la pausa ni el final)
 u32 playSteps = 0, bestTime = 0;     // bestTime: 0 = sin record (SRAM)
-static bool timing = FALSE;
+bool timing = FALSE;
 u16 kills = 0;
 u8 itemsGot = 0;
 
@@ -140,7 +142,20 @@ static bool feetAt(s16 px, s16 py)
 }
 
 static void enFrame(Enemy* e, u8 f) { e->frm = f; SPR_setFrame(e->spr, f); }
-static const SpriteDefinition* enDef(u8 type, bool white)
+// MODO MD: sprites con el contorno suavizado a la resolucion de la MD (tools/refine_sprites_md.py); sin el modo, los de siempre
+const SpriteDefinition* sprDef(const SpriteDefinition* d)
+{
+    static const SpriteDefinition* const PAIRS[][2] = {
+        { &hero, &hero_md }, { &babosa, &babosa_md }, { &babosa_w, &babosa_w_md }, { &rana, &rana_md }, { &almeja, &almeja_md },
+        { &almeja_w, &almeja_w_md }, { &disparador, &disparador_md }, { &disparador_w, &disparador_w_md }, { &planta, &planta_md },
+        { &planta_w, &planta_w_md }, { &torreta, &torreta_md }, { &torreta_w, &torreta_w_md }, { &pulpo, &pulpo_md },
+        { &pulpo_w, &pulpo_w_md }, { &pulpo_aba, &pulpo_aba_md }, { &bombona, &bombona_md }, { &bombona_w, &bombona_w_md },
+        { &explo, &explo_md }, { &explo2, &explo2_md } };
+    if (opt.md)
+        for (u8 i = 0; i < sizeof(PAIRS) / sizeof(PAIRS[0]); i++) if (PAIRS[i][0] == d) return PAIRS[i][1];
+    return d;
+}
+static const SpriteDefinition* enDef0(u8 type, bool white)
 {
     if (type == EN_BABOSA)     return white ? &babosa_w : &babosa;
     if (type == EN_DISPARADOR) return white ? &disparador_w : &disparador;
@@ -151,6 +166,7 @@ static const SpriteDefinition* enDef(u8 type, bool white)
     if (type == EN_RANAS)      return &rana;
     return white ? &almeja_w : &almeja;
 }
+static const SpriteDefinition* enDef(u8 type, bool white) { return sprDef(enDef0(type, white)); }
 static void enFlash(Enemy* e, bool on)
 {
     SPR_setDefinition(e->spr, enDef(e->type, on));
@@ -172,63 +188,19 @@ static void killEnemy(Enemy* e)
     bool big = (e->type == EN_ALMEJA || e->type == EN_ALMEJA_D || e->type == EN_PLANTA || e->type == EN_TORRETA || e->type == EN_PULPO || e->type == EN_BOMBONA);
     if (big) shakeT = 12;
     fxPlay(big ? 4 : 3);                                              // FX_exp_grande / FX_exp_pequena
-    e->ex = SPR_addSprite(big ? &explo2 : &explo, e->x, e->y, TILE_ATTR(sprPal, TRUE, FALSE, FALSE));
+    e->ex = SPR_addSprite(sprDef(big ? &explo2 : &explo), e->x, e->y, TILE_ATTR(sprPal, TRUE, FALSE, FALSE));
     e->exT = e->ex ? 28 : 0;          // 7 pasos (frames 0,0,1,2,3,4,5) x 4 ticks; sin sprite libre no hay explosion
 }
 static const u8 EXSEQ[7] = { 0, 0, 1, 2, 3, 4, 5 };
 
-// ---------------- HUD (original: tileset1 + supertiles hud_*, plano A, PAL3) ----------------
-#define HP_MAX        10
+// ---------------- estado del heroe que ve el HUD (hud.c) ----------------
 #ifdef TEST_LONGSHOT
 static bool longShot = TRUE;            // objeto 10 del original (TABLA_OBJETOS+10 == 0): disparo largo
 #else
 static bool longShot = FALSE;           // por defecto el disparo es corto; el objeto lo alarga
 #endif
-static u8  carried = 0xFF;              // objeto que lleva el heroe (lata, valvula...); 0xFF = ninguno
+u8  carried = 0xFF;                // objeto que lleva el heroe (lata, valvula...); 0xFF = ninguno
 u32 score = 0, hiScore = 0;     // en unidades de 100 puntos (el original imprime 4 digitos + "00")
-static const u8 BARRA_VIDA[HP_MAX] = { 0, 0, 0, 1, 1, 1, 1, 2, 2, 2 };   // Barra_vida: rojo, ambar, verde
-
-static void hudPut(u16 tile, u16 x, u16 y)
-{
-    VDP_setTileMapXY(BG_A, TILE_ATTR_FULL(PAL3, TRUE, FALSE, FALSE, HUD_TILE_BASE + tile), x, y);      // prioridad: no le afecta la sombra del MODO MD
-}
-
-static void hudLabel(void)              // rotulo de la barra de vida en el idioma elegido (HEALTH / SALUD / SANTE), con huecos hasta 6 casillas
-{
-    const char* t = TX(T_HEALTH); u8 i = 0;
-    for (; t[i] && i < 6; i++) hudPut(hud_font_pur[t[i] - 32], 5 + i, 2);
-    for (; i < 6; i++) hudPut(hud_font_pur[0], 5 + i, 2);
-}
-
-static void hudInit(void)
-{
-    PAL_setPalette(PAL3, hud_pal, DMA);
-    VDP_loadTileData((const u32*) hud_tiles, HUD_TILE_BASE, HUD_NTILES, DMA);
-    for (u16 r = 0; r < HUD_ROWS; r++)
-        for (u16 c = 0; c < HUD_COLS; c++) hudPut(hud_map[r * HUD_COLS + c], c, r + 1);   // fila original r -> fila MD r+1
-    hudLabel();
-}
-
-static void hudNumber(u32 v, const u16* digits, u16 row)
-{
-    for (s8 i = 3; i >= 0; i--) { hudPut(digits[v % 10], 27 + i, row); v /= 10; }
-}
-
-static void hudUpdate(u8 hp)
-{
-    for (u8 i = 0; i < HP_MAX; i++)
-    {
-        bool on = i < hp;
-        hudPut(on ? hud_bar_top[BARRA_VIDA[i]] : hud_empty[0], 5 + i, 3);
-        hudPut(on ? hud_bar_bot[BARRA_VIDA[i]] : hud_empty[1], 5 + i, 4);
-    }
-    hudNumber(hiScore, hud_dig_pur, 2);
-    hudNumber(score, hud_dig_red, 3);
-    // objeto que lleva: cuadro libre de la derecha (original: stile en fila 1, col 36 -> aqui filas 2-3, cols 36-37)
-    const u16* ic = (carried == 3) ? hud_icon_lata : (carried == 11) ? hud_icon_valvula : NULL;
-    for (u8 k = 0; k < 4; k++)
-        hudPut(ic ? ic[k] : hud_map[(1 + k / 2) * HUD_COLS + 36 + (k & 1)], 36 + (k & 1), 2 + k / 2);
-}
 
 // nombres antiguos (se usan en muchos sitios): ahora disparan los efectos del original
 static void sfxBoom(void) { fxPlay(FX_EXP_GRANDE); }
@@ -236,66 +208,6 @@ static void sfxShot(void) { fxPlay(longShot ? FX_DISPARO_PROTA_L : FX_DISPARO_PR
 static void sfxPick(void) { fxPlay(FX_COGER_OBJETO); }
 
 // ---------------- pantallas ----------------
-// ---------------- MODO MD: nieve que cae en tres capas (parallax) en las pantallas de nieve ----------------
-// Sustituye al parpadeo de tintas del original: el cielo queda quieto (tintas 2-13 a negro) y caen copos solo dentro del cielo nevado de
-// cada columna (snowSky, la zona que anima el original), no por donde anda el heroe. Capas: lejana (puntos lentos), media y cercana (copos
-// grandes, rapidos y con vaiven). Van con la paleta de sprites (blanco = 1).
-#define NFLAKES 40
-#define NFAR 16
-#define NMID 14
-static Sprite* flake[NFLAKES];
-static s16 flX[NFLAKES], flY[NFLAKES];         // posicion en 1/16 px
-static u8 flPh[NFLAKES];
-static bool flOn = FALSE;
-static void flakesStop(void)
-{
-    for (u8 i = 0; i < NFLAKES; i++) if (flake[i]) { SPR_releaseSprite(flake[i]); flake[i] = NULL; }
-    flOn = FALSE;
-}
-static bool flakeSpawn(u8 i, bool anywhere)     // columna con cielo al azar; arriba del todo o (al empezar) a cualquier altura
-{
-    for (u8 tries = 0; tries < 16; tries++)
-    {
-        u16 x = random() % 320;
-        const u8* sk = snowSky[curN][x >> 3];
-        if (sk[1] <= sk[0]) continue;
-        u16 y0 = sk[0] * 8, y1 = sk[1] * 8 - 4;
-        flX[i] = x << 4;
-        flY[i] = (anywhere ? y0 + random() % (y1 - y0) : y0 - (random() & 7)) << 4;
-        return TRUE;
-    }
-    return FALSE;
-}
-static void flakesStart(void)
-{
-    for (u8 i = 0; i < NFLAKES; i++)
-    {
-        flake[i] = NULL;
-        if (!flakeSpawn(i, TRUE)) continue;
-        flPh[i] = random() & 63;
-        flake[i] = SPR_addSprite(&snow, flX[i] >> 4, flY[i] >> 4, TILE_ATTR(sprPal, TRUE, FALSE, FALSE));
-        if (flake[i]) { SPR_setAutoAnimation(flake[i], FALSE); SPR_setFrame(flake[i], i < NFAR + NMID ? 1 : 0); }
-    }
-    flOn = TRUE;
-}
-static void flakesUpdate(void)
-{
-    if (!flOn) return;
-    for (u8 i = 0; i < NFLAKES; i++)
-    {
-        if (!flake[i]) continue;
-        u8 layer = i < NFAR ? 0 : i < NFAR + NMID ? 1 : 2;
-        static const u8 VY[3] = { 7, 13, 22 }, SW[3] = { 2, 4, 7 }, WIND[3] = { 1, 2, 3 };
-        flPh[i]++;
-        flY[i] += VY[layer];                                                       // 0,4 / 0,8 / 1,4 px por paso
-        flX[i] += SW[layer] * (((flPh[i] >> 4) & 1) ? 1 : -1) - WIND[layer];      // vaiven y viento suave hacia la izquierda
-        if (flX[i] < 0) flX[i] += 320 << 4;
-        const u8* sk = snowSky[curN][(flX[i] >> 7) % 40];
-        if (sk[1] <= sk[0] || (flY[i] >> 4) >= sk[1] * 8 - 4) flakeSpawn(i, FALSE);      // fuera del cielo nevado: vuelve a caer desde arriba
-        SPR_setPosition(flake[i], flX[i] >> 4, flY[i] >> 4);
-    }
-}
-
 void clearActors(void)
 {
     flakesStop();
@@ -393,11 +305,11 @@ static u8 beamT = 0;
 static bool ntsc = FALSE;
 static u8 ntscN = 0;
 
-static bool shOn = FALSE;
-static bool mapOn = FALSE;          // mapa de la pausa a la vista: frameEnd no toca la paleta (nieve, rayo, luz)
+bool shOn = FALSE;
+bool mapOn = FALSE;          // mapa de la pausa a la vista: frameEnd no toca la paleta (nieve, rayo, luz)
 bool faded = FALSE;
 static bool fadeBusy = FALSE;     // MODO MD: pantalla fundida a negro / fundido en marcha (los efectos de paleta esperan)
-static void shadowSet(bool on) { if (on != shOn) { VDP_setHilightShadow(on); shOn = on; } }
+void shadowSet(bool on) { if (on != shOn) { VDP_setHilightShadow(on); shOn = on; } }
 void frameEnd(void)
 {
     SYS_doVBlankProcess();
@@ -506,19 +418,6 @@ static void lightUpdate(void)
 
 static void lightRecover(void) { lightMode = 3; lightPhase = 2; lightT = 50; }   // al usar la gasolina en el generador
 
-// modo depuracion (START): muestra el numero de pantalla (2 digitos, fuente roja) en la fila 4 del HUD, cols 34-35
-static bool dbgScreen = FALSE;
-static void dbgDraw(void)
-{
-    for (u8 k = 0; k < 2; k++)
-    {
-        u16 t = dbgScreen ? hud_font['0' - 32 + (k ? curN % 10 : curN / 10)] : hud_map[3 * HUD_COLS + 34 + k];
-        hudPut(t, 34 + k, 4);
-    }
-}
-static bool god = FALSE;           // boton C: modo invulnerable (pruebas); se reinicia en cada partida
-static void godDraw(void) { hudPut(god ? hud_font['G' - 32] : hud_map[3 * HUD_COLS + 37], 37, 4); }
-
 // crea el enemigo i de la pantalla actual (sprite incluido)
 static void spawnEnemy(u8 i)
 {
@@ -550,21 +449,18 @@ static void spawnEnemy(u8 i)
         else if (e->type == EN_PULPO) { e->hp = 4; e->t = (d->type == 12); e->cd = rndRange(100, 150); }     // t = 1: dispara
         else if (e->type == EN_PLANTA) { e->hp = 3; e->cd = rndRange(0, 75) + d->cad; }
         else if (e->type == EN_TORRETA) { e->hp = (d->type == 10) ? 1 : 5; e->cd = rndRange(0, 50) + d->cad; }
-        e->spr = SPR_addSprite(e->type == EN_RANA ? &rana : enDef(e->type, FALSE), e->x, e->y, TILE_ATTR(sprPal, TRUE, FALSE, FALSE));
+        e->spr = SPR_addSprite(e->type == EN_RANA ? sprDef(&rana) : enDef(e->type, FALSE), e->x, e->y, TILE_ATTR(sprPal, TRUE, FALSE, FALSE));
         if (!e->spr) { e->alive = FALSE; return; }
         SPR_setAutoAnimation(e->spr, FALSE);
         if (e->type == EN_PULPO)
         {
-            e->ft = SPR_addSprite(&pulpo_aba, e->x, e->y + 16, TILE_ATTR(sprPal, TRUE, FALSE, FALSE));
+            e->ft = SPR_addSprite(sprDef(&pulpo_aba), e->x, e->y + 16, TILE_ATTR(sprPal, TRUE, FALSE, FALSE));
             if (e->ft) SPR_setAutoAnimation(e->ft, FALSE);
         }
         enFrame(e, (e->type == EN_ALMEJA || e->type == EN_ALMEJA_D) ? 3 : 0);
 }
 
 // mapa de la pausa: pantallas visitadas en esta partida (bit n)
-static u8 visited[(NUM_SCREENS + 7) / 8];
-static void mapVisit(u8 n) { visited[n >> 3] |= 1 << (n & 7); }
-bool mapSeen(u8 n) { return visited[n >> 3] & (1 << (n & 7)); }
 
 void loadScreen(u8 n)
 {
@@ -573,6 +469,7 @@ void loadScreen(u8 n)
     sprPal = IS_LIGHT_SCREEN(n) ? PAL1 : PAL2;
     if (gHeroSpr) SPR_setPalette(gHeroSpr, sprPal);
     VDP_setEnable(FALSE);
+    bgShakeX = 0; skyStop();
     cur = &screens[n]; curN = n; suppressed = 0;
     mapVisit(n);
     PAL_setPalette(PAL0, cur->pal[0], CPU);
@@ -595,57 +492,13 @@ void loadScreen(u8 n)
     if (opt.md && snowOn)                                     // MODO MD: el cielo quieto (sin los copos de tinta del original) y nieve de sprites
     {
         static u16 calm[16];
-        for (u8 k = 0; k < 16; k++) calm[k] = (k >= 2 && k <= 13) ? 0 : normPal[1][k];
+        bool sky = skyStart();                                // montanas y nubes con parallax (si el cielo da para ello)
+        for (u8 k = 0; k < 16; k++) calm[k] = (k >= 2 && k <= 13) ? (sky ? sky_pal[k] : 0) : normPal[1][k];
         normPal[1] = calm;
         PAL_setPalette(PAL1, calm, CPU);
         flakesStart();
     }
     VDP_setEnable(!faded);                                    // tras un fundido la pantalla se enciende en fadeIn()
-}
-
-// ---------------- textos del protagonista (original: Pinta_HUD_Texto + Espera_HUD_Tecla) ----------------
-// El texto sustituye la zona central del HUD (cols 5..38) por el panel de relleno, escribe 3 lineas letra a letra
-// (2 frames por letra, 25 tras . : , ! ?) con un chasquido por letra, y espera a que se pulse una tecla (triangulo parpadeante).
-static void waitFrames(u8 n) { while (n--) frameEnd(); }
-
-static void hudPanel(bool fill)         // fill: panel liso de texto; si no, restaura los marcos originales (cols 5..38)
-{
-    for (u8 r = 0; r < HUD_ROWS; r++)
-        for (u8 c = 5; c <= 38; c++)
-            hudPut(hud_map[r * HUD_COLS + (fill ? 2 : c)], c, r + 1);
-    if (!fill) { hudLabel(); if (dbgScreen) dbgDraw(); if (god) godDraw(); }     // el marco original las borra: volver a pintar las marcas de depuracion
-}
-
-static void showText(u16 id)               // id = TEXTO(n): 3 lineas del idioma elegido
-{
-    hudPanel(TRUE);
-    for (u8 l = 0; l < 3; l++)
-    {
-        const char* s = TX(id + l);
-        for (u8 i = 0; s[i]; i++)
-        {
-            char ch = s[i];
-            hudPut(hud_font[ch - 32], 5 + i, 2 + l);
-            if (ch != ' ') fxPlay(FX_TEXTO);                       // un chasquido por letra
-            waitFrames(2);
-            if (ch == '.' || ch == ':' || ch == ',' || ch == '!' || ch == '?') waitFrames(23);   // pausa en silencio (25 frames en total)
-        }
-    }
-    // espera una tecla con el triangulo parpadeando (original: fila 3, col 38)
-#ifdef TEST_NOWAIT
-    waitFrames(30);
-    hudPanel(FALSE);
-    return;
-#endif
-    while (JOY_readJoypad(JOY_1) & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START)) frameEnd();
-    u8 t = 0;
-    while (!(JOY_readJoypad(JOY_1) & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START)))
-    {
-        hudPut((t & 16) ? hud_map[3 * HUD_COLS + 2] : hud_tri[0], 38, 4);
-        t++; frameEnd();
-    }
-    while (JOY_readJoypad(JOY_1) & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START)) frameEnd();
-    hudPanel(FALSE);
 }
 
 // Abre una puerta: sube por el techo de 8 en 8 px dejando ver el fondo (original: Scroll_Puerta)
@@ -693,7 +546,7 @@ static void bossStart(void)                // activa_enemigos_boss: las 4 torret
     }
 }
 
-static void bossShake(u16 f) { VDP_setHorizontalScroll(BG_B, (f & 1) ? 4 : 0); }
+static void bossShake(u16 f) { bgScroll((f & 1) ? 4 : 0); }
 
 static void endText(const char* s, u8 col, u8 row)          // Imprime_Texto del final (fuente roja)
 {
@@ -736,7 +589,7 @@ static void bossEnding(Sprite* heroSpr, u8 hp)    // ending (H Boss.asm)
     Sprite* ex[4]; s16 ex_t[4];
     for (u8 k = 0; k < 4; k++)
     {
-        ex[k] = SPR_addSprite(&explo2, tx[k], ty[k], TILE_ATTR(sprPal, TRUE, FALSE, FALSE)); SPR_setAutoAnimation(ex[k], FALSE);
+        ex[k] = SPR_addSprite(sprDef(&explo2), tx[k], ty[k], TILE_ATTR(sprPal, TRUE, FALSE, FALSE)); SPR_setAutoAnimation(ex[k], FALSE);
         SPR_setVisibility(ex[k], HIDDEN);
         ex_t[k] = -(s16)((k + 1) * 8);                               // retraso inicial ID*4 pasos
     }
@@ -745,7 +598,7 @@ static void bossEnding(Sprite* heroSpr, u8 hp)    // ending (H Boss.asm)
         if (phase == 1)
         {
             for (u8 k = 0; k < 4; k++) SPR_setVisibility(ex[k], HIDDEN);
-            VDP_setHorizontalScroll(BG_B, 0); SPR_update(); waitFrames(2);
+            bgScroll(0); SPR_update(); waitFrames(2);
             showText(TEXTO(7));                                       // espera una tecla
             for (u8 k = 0; k < 4; k++) { SPR_setFrame(ex[k], 5); SPR_setVisibility(ex[k], VISIBLE); }
         }
@@ -769,7 +622,7 @@ static void bossEnding(Sprite* heroSpr, u8 hp)    // ending (H Boss.asm)
             SPR_update(); frameEnd();
         }
     }
-    VDP_setHorizontalScroll(BG_B, 0);
+    bgScroll(0);
     // puntos: vida restante + PUNTOS_BOSS (50)
     score += 50 + hp; if (score > hiScore) hiScore = score;
     endScreen();
@@ -787,163 +640,6 @@ static void warpSpawn(s16* px, s16* py)
         if (y + HB_H < PLAY_BOTTOM) { *px = x; *py = y; return; }
     }
     *px = 150; *py = PLAY_TOP;
-}
-
-// ---------------- puntuacion maxima en SRAM ----------------
-// 12 bytes en la SRAM de la cartucho (cabecera con "RA"): marca "OPA1", puntuacion, y su complemento (si no cuadra, se ignora). Se guarda al acabar la partida y al pausar.
-#define SRAM_MAGIC 0x4F504131UL
-u32 hiSaved = 0;
-static void hiLoad(void)
-{
-    SRAM_enableRO();
-    if (SRAM_readLong(0) == SRAM_MAGIC && SRAM_readLong(8) == ~SRAM_readLong(4) && SRAM_readLong(4) <= 9999UL) hiScore = SRAM_readLong(4);
-    SRAM_disable();
-    hiSaved = hiScore;
-}
-// mejor tiempo (version MD): 'TIM1', pasos de 50 Hz y su complemento, a partir del byte 24
-#define TIME_MAGIC 0x54494D31UL
-static void bestLoad(void)
-{
-    SRAM_enableRO();
-    if (SRAM_readLong(24) == TIME_MAGIC && SRAM_readLong(32) == ~SRAM_readLong(28)) bestTime = SRAM_readLong(28);
-    SRAM_disable();
-}
-void bestSave(void)
-{
-    SRAM_enable();
-    SRAM_writeLong(24, TIME_MAGIC); SRAM_writeLong(28, bestTime); SRAM_writeLong(32, ~bestTime);
-    SRAM_disable();
-}
-// opciones: 'OPT2' + 7 bytes + suma, a partir del byte 12
-#define OPT_MAGIC 0x4F505432UL
-static void optLoad(void)
-{
-    SRAM_enableRO();
-    if (SRAM_readLong(12) == OPT_MAGIC)
-    {
-        u8 b[7], sum = 0;
-        for (u8 k = 0; k < 7; k++) { b[k] = SRAM_readByte(16 + k); sum += b[k]; }
-        if (sum == SRAM_readByte(23) && b[0] < NUM_LANGS && b[1] <= 7 && b[2] <= 7 && b[3] <= 2 && b[4] <= 1 && b[5] <= 1 && b[6] <= 1)
-        { opt.lang = b[0]; opt.music = b[1]; opt.sfx = b[2]; opt.diff = b[3]; opt.swap = b[4]; opt.upjump = b[5]; opt.md = b[6]; }
-    }
-    // fuente de la musica (CD / FM): 'CM01' en el byte 224, valor y su complemento; sin dato, CD si hay MSU-MD
-    opt.cd = 1;
-    if (SRAM_readLong(224) == 0x434D3031UL && (u8) (SRAM_readByte(228) ^ SRAM_readByte(229)) == 0xFF && SRAM_readByte(228) <= 1) opt.cd = SRAM_readByte(228);
-    SRAM_disable();
-    soundSource(opt.cd);
-    soundVolume(opt.music, opt.sfx);
-}
-void optSave(void)
-{
-    u8 b[7] = { opt.lang, opt.music, opt.sfx, opt.diff, opt.swap, opt.upjump, opt.md }, sum = 0;
-    SRAM_enable();
-    SRAM_writeLong(12, OPT_MAGIC);
-    for (u8 k = 0; k < 7; k++) { SRAM_writeByte(16 + k, b[k]); sum += b[k]; }
-    SRAM_writeByte(23, sum);
-    SRAM_writeLong(224, 0x434D3031UL); SRAM_writeByte(228, opt.cd); SRAM_writeByte(229, (u8) ~opt.cd);
-    SRAM_disable();
-}
-void hiSave(void)
-{
-    if (hiScore == hiSaved) return;
-    SRAM_enable();
-    SRAM_writeLong(0, SRAM_MAGIC); SRAM_writeLong(4, hiScore); SRAM_writeLong(8, ~hiScore);
-    SRAM_disable();
-    hiSaved = hiScore;
-}
-
-// ---------------- pausa (original: Pinta_HUD_Input_Fin, menu PAUSE / CONTINUE / EXIT en el HUD) ----------------
-// Como el original: todo el HUD es un unico panel (marco izquierdo + relleno hasta la col 37, sin retrato), PAUSE en morado en (fila 1, col 11)
-// y las opciones en (filas 2-3, col 18): la elegida en COLOR_ROJO2 con el triangulo delante, la otra en COLOR_ROJO1. Filas MD = filas del original + 1.
-static void pauseWord(const char* s, const u16* font, u8 col, u8 row)     // font: hud_font_pur, hud_font_r1 o hud_font (rojo2)
-{
-    for (u8 i = 0; s[i]; i++) hudPut(font[s[i] - 32], col + i, row);
-}
-static void pauseDraw(u8 sel, bool full)
-{
-    if (full)
-    {
-        if (gPortrait) SPR_setVisibility(gPortrait, HIDDEN);
-        for (u8 r = 0; r < HUD_ROWS; r++)
-            for (u8 c = 2; c <= 37; c++) hudPut(hud_map[r * HUD_COLS + 2], c, r + 1);       // relleno (Pinta_Relleno_HUD x18 desde la col 2)
-        pauseWord(TX(T_PAUSE), hud_font_pur, 11, 2);
-        pauseWord(TX(T_MAPHINT), hud_font_r1, 11, 4);
-    }
-    for (u8 c = 18; c < 30; c++) { hudPut(hud_map[1 * HUD_COLS + 2], c, 3); hudPut(hud_map[1 * HUD_COLS + 2], c, 4); }
-    pauseWord(TX(T_CONTINUE), sel == 0 ? hud_font : hud_font_r1, 18, 3);
-    pauseWord(TX(T_EXIT), sel == 1 ? hud_font : hud_font_r1, 18, 4);
-    for (u8 k = 0; k < 2; k++) hudPut(sel == k ? hud_tri[0] : hud_map[1 * HUD_COLS + 2], 17, 3 + k);
-}
-static void pauseClose(void)              // vuelve el HUD de juego (Pinta_HUD_Juego)
-{
-    for (u8 r = 0; r < HUD_ROWS; r++)
-        for (u8 c = 0; c < HUD_COLS; c++) hudPut(hud_map[r * HUD_COLS + c], c, r + 1);
-    hudLabel();
-    if (gPortrait) SPR_setVisibility(gPortrait, VISIBLE);
-    if (dbgScreen) dbgDraw();
-    if (god) godDraw();
-}
-// ---------------- mapa (version MD: boton C en la pausa) ----------------
-// Las 49 pantallas en miniatura (32x16, tools/export_md_map.py) en el plano A sobre la zona de juego; las no visitadas no se ven.
-// Mientras dura: los sprites del juego ocultos (SPR_clear; vuelven con SPR_update), PAL0/PAL1 = paletas del mapa, sin modo sombra,
-// y los tiles del mapa ocupan la fuente del titulo (se recarga al cerrar). La pantalla actual lleva un marco amarillo que parpadea
-// (un sprite escrito directamente en la tabla de la VDP, sin pasar por el motor de sprites).
-#define MAP_TILE_BASE (BG_TILE_BASE + 160)
-#define MAP_ROW0 6                       // la zona de juego empieza en la fila 6 (y = 48)
-static u16 mapBuf[20 * 40];
-static u16 mapMark[4];
-static void mapMarker(bool on)
-{
-    u8 c = mapPos[curN][0], r = mapPos[curN][1];
-    mapMark[0] = on && c != 255 ? 128 + MAP_ROW0 * 8 + r * 16 : 0;
-    mapMark[1] = SPRITE_SIZE(4, 2) << 8;                     // enlace 0: unico sprite
-    mapMark[2] = TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, MAP_TILE_BASE + MAP_FRAME_TILE);
-    mapMark[3] = 128 + c * 32;
-    DMA_doDma(DMA_VRAM, mapMark, VDP_SPRITE_TABLE, 4, 2);
-}
-static void mapShow(void)
-{
-    u16 savePal[32]; PAL_getColors(0, savePal, 32);
-    bool sh = shOn;
-    SPR_clear();
-    for (u16 i = 0; i < 20 * 40; i++) mapBuf[i] = TILE_ATTR(PAL0, TRUE, FALSE, FALSE);         // tile 0 = negro liso
-    for (u8 n = 0; n < NUM_SCREENS; n++)
-    {
-        if (mapPos[n][0] == 255 || !mapSeen(n)) continue;
-        u16* d = &mapBuf[mapPos[n][1] * 2 * 40 + mapPos[n][0] * 4];
-        for (u8 k = 0; k < 8; k++) d[(k >> 2) * 40 + (k & 3)] = mapCell[n][k] | TILE_ATTR(0, TRUE, FALSE, FALSE);
-    }
-    frameEnd();
-    VDP_loadTileData((const u32*) map_tiles, MAP_TILE_BASE, MAP_NTILES, DMA);
-    VDP_setTileMapDataRectEx(BG_A, mapBuf, MAP_TILE_BASE, 0, MAP_ROW0, 40, 20, 40, CPU);
-    mapOn = TRUE;
-    frameEnd();
-    shadowSet(FALSE);
-    PAL_setColors(0, map_pal[0], 32, CPU);
-    fxPlay(FX_MENU_OPCION);
-    u16 prev = 0xFFFF; u8 t = 0;
-    for (;;)
-    {
-        frameEnd();
-        mapMarker(t < 20);                // justo tras el vblank
-        if (++t >= 32) t = 0;
-        u16 j = JOY_readJoypad(JOY_1), edge = j & ~prev; prev = j;
-#if defined(TEST_MAPCLOSE)
-        { static u16 tf = 0; if (++tf == 120) break; }        // prueba: el mapa se cierra solo (debe volver la pantalla de juego)
-#elif !defined(TEST_MAP)
-        if (edge & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START)) break;
-#endif
-    }
-    fxPlay(FX_MENU_OPCION);
-    while (JOY_readJoypad(JOY_1) & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START)) frameEnd();
-    mapMarker(FALSE);
-    VDP_clearTileMapRect(BG_A, 0, MAP_ROW0, 40, 20);
-    frameEnd();
-    PAL_setColors(0, savePal, 32, CPU);
-    shadowSet(sh);
-    mapOn = FALSE;
-    VDP_loadTileData((const u32*) title_tiles, MAP_TILE_BASE, TITLE_NTILES, DMA);     // la fuente del titulo (GAME OVER)
-    SPR_update();
 }
 
 static bool pauseMenu(void)         // TRUE = salir al titulo
@@ -979,7 +675,7 @@ static bool pauseMenu(void)         // TRUE = salir al titulo
 static void resetGame(void)
 {
     taken = 0; suppressed = 0; carried = 0xFF;
-    memset(visited, 0, sizeof(visited));
+    mapReset();
     playSteps = 0; kills = 0; itemsGot = 0; timing = FALSE;
 #ifdef TEST_LONGSHOT
     longShot = TRUE;
@@ -1074,10 +770,10 @@ int main(bool hardReset)
     Sprite* heroEx = NULL;
     u8 recoil = 0;
 
-    Sprite* spr = SPR_addSprite(&hero, x, y, TILE_ATTR(sprPal, TRUE, FALSE, FALSE));
+    Sprite* spr = SPR_addSprite(sprDef(&hero), x, y, TILE_ATTR(sprPal, TRUE, FALSE, FALSE));
     SPR_setAutoAnimation(spr, FALSE);
     // retrato del heroe en el panel izquierdo (original: DSPR_PROTA_DISPARO_V en x=3 bytes, y=8)
-    Sprite* portrait = SPR_addSprite(&hero, 12, 16, TILE_ATTR(PAL2, TRUE, FALSE, FALSE));
+    Sprite* portrait = SPR_addSprite(sprDef(&hero), 12, 16, TILE_ATTR(PAL2, TRUE, FALSE, FALSE));
     SPR_setAutoAnimation(portrait, FALSE); SPR_setAnim(portrait, 1); SPR_setFrame(portrait, 3);
     gHeroSpr = spr; gPortrait = portrait;
     SPR_update(); fadeIn();                  // MODO MD: la partida aparece con un fundido
@@ -1634,7 +1330,7 @@ int main(bool hardReset)
                 dead = TRUE; deadT = 0; timing = FALSE;
                 SPR_setVisibility(spr, HIDDEN);
                 // original (explota_al_morir): el heroe se sustituye por la explosion grande (x+4, y+4)
-                heroEx = SPR_addSprite(&explo2, x + 4, y + 4, TILE_ATTR(sprPal, TRUE, FALSE, FALSE)); fxPlay(FX_EXP_HEROE); fxPlay(FX_EXP_GRANDE);      // explosion del heroe: capa grave larga + la grande
+                heroEx = SPR_addSprite(sprDef(&explo2), x + 4, y + 4, TILE_ATTR(sprPal, TRUE, FALSE, FALSE)); fxPlay(FX_EXP_HEROE); fxPlay(FX_EXP_GRANDE);      // explosion del heroe: capa grave larga + la grande
                 if (heroEx) SPR_setAutoAnimation(heroEx, FALSE);
             }
             // respingo del original (PATH_RESPINGO): salto corto hacia atras, sin control
@@ -1650,10 +1346,10 @@ int main(bool hardReset)
                 if (deadT >= 28) { SPR_releaseSprite(heroEx); heroEx = NULL; }
                 else SPR_setFrame(heroEx, EXSEQ[deadT / 4]);
             }
-            if (deadT < 150) VDP_setHorizontalScroll(BG_B, (deadT & 1) ? 4 : 0);        // temblor del fondo (150 pasos del original)
+            if (deadT < 150) bgScroll((deadT & 1) ? 4 : 0);        // temblor del fondo (150 pasos del original)
             else if (deadT == 150)
             {
-                VDP_setHorizontalScroll(BG_B, 0);
+                bgScroll(0);
                 for (u8 g = 0; g < 9; g++) hudPut(hud_gameover[g], 16 + g, 14);
             }
             else if (deadT >= 400) { fadeOut(); statsScreen(FALSE); gameOver = TRUE; }                                     // 150 + 250 pasos (original)
@@ -1692,10 +1388,11 @@ int main(bool hardReset)
         if (shakeT && !dead)                                                    // temblor corto al destruir un enemigo grande
         {
             shakeT--;
-            VDP_setHorizontalScroll(BG_B, shakeT ? ((shakeT & 1) ? 3 : -3) : 0);
+            bgScroll(shakeT ? ((shakeT & 1) ? 3 : -3) : 0);
         }
         lightUpdate();
         flakesUpdate();
+        skyUpdate(x);
         SPR_update();
         frameEnd();
         if (gameOver) break;
