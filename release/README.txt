@@ -1,4 +1,4 @@
-OPERATION ALEXANDRA - MEGA DRIVE VERSION  v0.9
+OPERATION ALEXANDRA - MEGA DRIVE VERSION  v1.0
 ==============================================
 
 Port para Sega Mega Drive / Genesis de "Operation Alexandra" (Amstrad CPC, 2018),
@@ -14,8 +14,10 @@ Version Mega Drive: Kapitostes, 2026.
 
 
 ARCHIVO
-  operation-alexandra-md-v0.9.bin  -  ROM de 768 KB con SRAM (guarda el record y las opciones).
+  operation-alexandra-md-v1.0.bin  -  ROM de 768 KB con SRAM (guarda el record y las opciones).
   Funciona en Mega Drive / Genesis PAL y NTSC (cartucho flash tipo EverDrive) y en emuladores.
+  Probado en consola PAL y NTSC (Mega EverDrive Pro), Genesis Plus GX, Kega Fusion, PicoDrive
+  y MD.emu (en este ultimo la musica suena mas aguda que en la consola).
   En una EverDrive, vuelve a su menu con RESET antes de apagar para que se guarde la SRAM.
 
 
@@ -25,6 +27,7 @@ CONTROLES
   Abajo ....... agacharse
   Arriba + A .. disparar en vertical; arriba + lado + A: en diagonal
   START ....... pausa (CONTINUAR / SALIR)
+  C en pausa .. mapa: las zonas visitadas y donde estas
   Disparo y salto se pueden intercambiar en las opciones.
 
 
@@ -43,6 +46,16 @@ QUE INCLUYE
   la pantalla de carga y la intro del disco original; musica y efectos de McKlain en el
   chip FM; efectos de luz, nieve y rayo; creditos finales con presentacion de personajes.
 
+  Novedades de la version Mega Drive: mapa en la pausa (boton C) e informe de la mision al
+  acabar o al morir (tiempo, enemigos abatidos, objetos, zonas exploradas) con el mejor
+  tiempo guardado en la SRAM.
+
+
+CAMBIOS
+  v1.0  Mapa en la pausa, informe de la mision y mejor tiempo; arreglado el escenario que
+        se veia detras del marcador en algunas pantallas.
+  v0.9  Primera version publica.
+
 
 LICENCIA
   GPL v3, como el juego original. Todos los derechos del juego original son de sus autores.
@@ -55,7 +68,9 @@ Sega Mega Drive / Genesis port of "Operation Alexandra" (Amstrad CPC, 2018, by 4
 built from the authors' GPL v3 source code. Original game by JGNavarro (code),
 Azicuetano (graphics and design) and McKlain (music). Mega Drive version by Kapitostes, 2026.
 
-Controls: A fire, B jump (also Up, optional), Down crouch, START pause. Fire/jump can be
+Controls: A fire, B jump (also Up, optional), Down crouch, START pause, C in pause = map. Fire/jump can be
 swapped in the options. Options: language (EN/ES/FR), music and sound volume, difficulty,
 buttons, MD MODE (screen fades, hardware shadow lighting, particle snow; off by default),
-sound test, watch intro, clear record. Saves record and options to SRAM.
+sound test, watch intro, clear record. Saves record, options and best time to SRAM.
+MD extras: pause map (visited areas) and a mission report at the end (time, kills, items,
+areas explored). Tested on PAL and NTSC hardware, Genesis Plus GX, Kega Fusion, PicoDrive, MD.emu.

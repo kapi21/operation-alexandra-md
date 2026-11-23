@@ -1,6 +1,6 @@
 # HANDOFF - Operation Alexandra (Mega Drive)
 
-_Última sesión: 2026-11-23 — mapa en la pausa (C), escenario oculto bajo el HUD, informe de la misión con mejor tiempo, modos de prueba ordenados (`test.h`) y menús separados en `menus.c`. Qué falta y en qué orden: [ROADMAP.md](ROADMAP.md)._
+_Última sesión: 2026-11-23 — **release v1.0** (mapa en la pausa, informe de la misión con mejor tiempo, escenario oculto bajo el HUD, `test.h`, `menus.c`; probada en consola PAL/NTSC, Genesis Plus GX, Kega Fusion, PicoDrive y MD.emu). Qué falta y en qué orden: [ROADMAP.md](ROADMAP.md)._
 
 ## Estado
 Remake de *Operation Alexandra* (Amstrad CPC 64 KB, 2018, GPL v3) para **Mega Drive** con SGDK 2.11: esencia del original y tecnología MD.
@@ -16,7 +16,7 @@ rayo, jefe, pantalla final, pausa como el original, puntuación máxima en SRAM 
 - Revisión de código: destello del jefe en el vblank, modo dios, 50 pasos/s también en NTSC, `loadScreen` 7× más rápido, código partido en `sound.c` e `intro.c`, NULL de sprites.
 - Del original: efecto del rayo (33+), pausa como `Pinta_HUD_Input_Fin`, pantalla de carga e intro sacadas del disco y emuladas (con paso de página como el original), planta de 30 pasos, pulpo que se gira al tocar al héroe, `FX_imp_disp_prota`, enemigos `_IZQ` arrancando al final de su recorrido.
 - Nuevo: idiomas EN/ES/FR (letras extra en la fuente), menú del título, opciones en SRAM, créditos, presentación de personajes y rodillo final, modo desarrollador (↑↑↓↓←→←→BA), MODO MD (fundidos, sombra del VDP, nieve de copos), disparo y puerta sintetizados (elegidos de oído).
-- **Release v0.9**: `release/operation-alexandra-md-v0.9.bin` (checksum 0x1526, 768 KB; no va al repositorio) + `release/README.txt`. Todo confirmado en consola por el usuario salvo la v0.9 en sí (solo cambia la versión en el título y la cabecera).
+- **Release v0.9** (22-nov) y **v1.0** (23-nov): `release/operation-alexandra-md-v1.0.bin` (checksum 0xA5D7, 768 KB, serie `GM 00000000-10`; las ROM no van al repositorio) + `release/README.txt` con los cambios.
 - **Contacto con 4MHz** (2026-11-22): enviado mensaje por https://www.4mhz.es/contacto/ presentando el port y pidiendo permiso para publicarlo; a la espera de respuesta. No se habló de comercializarlo.
 
 ## Compilar y probar
