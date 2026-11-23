@@ -1,6 +1,6 @@
 # HANDOFF - Operation Alexandra (Mega Drive)
 
-_Última sesión: 2026-11-23 — **release v1.4** (MODO MD: cielo con montañas y nubes en las pantallas de nieve; `main.c` partido en módulos; volumen del CD; arreglos del MSU-MD). Qué falta y en qué orden: [ROADMAP.md](ROADMAP.md)._
+_Última sesión: 2026-11-23 — releases **v1.3** y **v1.4** (logo «MD», SALUD/SANTÉ, cielo de nieve en el MODO MD, música en CD equilibrada, código partido en módulos). Release actual: v1.4, commit `aa6d5e7`. Pendiente principal: puntos sueltos en el fundido título-juego con MODO MD (ver ROADMAP). Qué falta y en qué orden: [ROADMAP.md](ROADMAP.md)._
 
 ## Estado
 Remake de *Operation Alexandra* (Amstrad CPC 64 KB, 2018, GPL v3) para **Mega Drive** con SGDK 2.11: esencia del original y tecnología MD.
@@ -11,7 +11,8 @@ rayo, jefe, pantalla final, pausa como el original, puntuación máxima en SRAM 
 - Repositorio: git en la raíz, rama `main`, remoto **privado** https://github.com/kapi21/operation-alexandra-md. Commit + `git push` cada vez que el usuario confirma una ROM en consola.
 - El experimento de port a Master System se quitó del repositorio (sigue en el historial, commit `cb3c1be`).
 
-## Hecho (2026-11-23 — release v1.4: cielo en el MODO MD, código partido)
+## Hecho reciente (2026-11-23 — releases v1.3 y v1.4)
+- **v1.3**: «MD» con la letra del logo junto a ALEXANDRA en el título y bajo CPCRETRODEV'18 en la pantalla de carga (la M se dibujó con el estilo de la N y la X: `LOGO_M` en `export_md_world.py`, estirada en `export_md_intro.py`); rótulo de la vida SALUD / SANTÉ según el idioma (`T_HEALTH`, `hudLabel`); el menú del título solo repinta las opciones al mover el selector (en español, redibujar todo se salía del vblank y parpadeaba); capturas en el README (`docs/screenshot_*.png`). Fuera de la documentación las menciones al taller de timbres y al modo desarrollador (siguen en el código); el SOURCEPACK del original, en `.gitignore`.
 - **Cielo con parallax** (MODO MD, pantallas de nieve; `mdfx.c`): el cielo negro lleva montañas nevadas y nubes (`tools/export_md_sky.py`, colores en PAL1 2-13, que ahí solo usa el cielo). Las filas en las que las 40 columnas son cielo liso (`skyCell`: tintas 1-13) pasan a desplazarse por filas de 8 px (`HSCROLL_TILE`): montañas abajo (lo que se mueve menos), nubes lejanas arriba y, en los cielos altos (2, 3, 6, 17), otra banda de nubes más cerca. Las montañas quedan fijas y las nubes van con el viento de izquierda a derecha (las lejanas ~3 px/s, las cercanas ~6 px/s); el héroe no las mueve (decisión del usuario). Los copos siguen con su viento suave hacia la izquierda (también decidido así). En las filas de la cresta de nieve, que no se mueven, el cielo entre los picos pasa a negro con copias de sus tiles (tintas 2-13 → 1). Tiles del cielo en `BG_TILE_BASE + 160 + MAP_NTILES` (detrás del mapa de la pausa, antes de los sprites). Los temblores del fondo van por `bgScroll`, que suma el temblor a todas las filas; `loadScreen` vuelve al desplazamiento normal (`skyStop`). OJO: el array de `VDP_setHorizontalScrollTile` con `DMA_QUEUE` tiene que ser estático (la DMA lo lee en el vblank).
 - **Contorno suavizado de los sprites** en el MODO MD: se probó (medio píxel en los escalones de la silueta) y **se quitó** porque al usuario no le gustó; los sprites son siempre los del original.
 - **Volumen del CD**: con la música al máximo el CD sonaba muy por encima de los efectos; ahora el máximo es `CD_VOL_MAX` 128 de 255 (`sound.c`), con los 8 pasos de la opción por debajo.
@@ -21,18 +22,18 @@ rayo, jefe, pantalla final, pausa como el original, puntuación máxima en SRAM 
 - **MSU-MD**: cambiar CD/FM en las opciones se oye al momento (la música del menú vuelve a empezar) y `msuInit` para la pista anterior tras un RESET.
 - **Código**: `main.c` partido en `hud.c`, `mdfx.c`, `save.c` y `pausemap.c` (con `play.h`); sin cambios de comportamiento, probado con los modos de prueba (pausa, mapa, muerte, textos, nieve con y sin MODO MD).
 
-## Hecho (2026-11-23 — release v1.2: música en calidad CD con MSU-MD)
+## Hecho anterior (2026-11-23 — release v1.2: música en calidad CD con MSU-MD)
 - **MSU-MD** (`src/msu_drv.s` incluye `msu/msu-drv.bin`, el driver de Krikzz, MIT, con su licencia en `ports/md/msu/LICENSE-msu-md.txt`; es independiente de la posición): `msuInit()` (antes de `soundInit`) llama a `msu_drv()` (0 = hay MSU-MD) y envía NOSEEK; `songPlay`/`soundStop`/`soundVolume` mandan las órdenes al CD (registros 0xA12010 orden, 0xA12012 argumento, 0xA1201F reloj, 0xA12020 estado) desde el hilo principal, nunca desde la HInt. Pistas del `.cue`: 1 intro (PLAY, una vez; la FM sigue corriendo **muda** con `sCdMute` solo para los chasquidos del diálogo), 2 menú (PLAYOF con bucle en el sector 1728 = 23,04 s), 3 juego (bucle en el sector 8640 = 115,2 s); sectores = fotogramas de 50 Hz × 75 / 50. Los WAV de menú y juego se recortan a 64,0 s y 204,8 s (la longitud de la música FM) para que el bucle no tenga silencio.
 - **Opción FUENTE MÚSICA** (CD / FM; `opt.cd`, SRAM byte 224: `CM01` + valor + complemento; por defecto CD si hay MSU-MD; sin MSU-MD sale FM fija).
 - **Pack de release**: `python tools/make_msu_pack.py 1.2` genera `release/operation-alexandra-md-v1.2-msu.zip` (ROM `.md`, `.cue` con el mismo nombre, tres WAV y LEEME) a partir de los MP3 de `operation-alexandra/music/` (necesita ffmpeg). En la Mega EverDrive Pro el `.cue` debe llamarse como la ROM; `megalink -cp` copia los WAV a `sd:/usb-games/`.
 - Confirmado en consola (23-nov): la intro y el menú en CD suenan bien, también el bucle del menú (sector 1728 = 23,04 s). Queda como idea probar OGG para ahorrar espacio.
 
-## Hecho antes (2026-11-23 — timbres FM afinados, publicado en la v1.1)
+## Hecho anterior (2026-11-23 — timbres FM afinados, publicado en la v1.1)
 - **Timbres afinados de oído** en consola (el original sonaba chillón): parches 0-3 cambiados, parche 6 nuevo (bajo de la música del juego, con coro); la música del juego usa `{5,6,4}` (`SONG_PATCH` en `tools/export_md_sound.py`). Valores originales y nuevos: `docs/timbres_fm.md`.
 - **Timbres FM afinados de oído** (en `sound.c` los parches viven en RAM `fmPatches[7]` y los de fábrica en `fmDefault[7]`): se guardan en la SRAM (bytes 40-222: `TIMB`, suma, 7×25 bytes; `patchesLoad/Save/Erase` en `sound.c`, `patchesLoad` al arrancar). Los valores elegidos y los originales están en `docs/timbres_fm.md`.
 - `tools/capture_blastem.ps1`: arreglada la cabecera (una línea partida impedía que funcionara).
 
-## Hecho reciente (2026-11-23 — mapa, informe de la misión y release v1.0)
+## Hecho anterior (2026-11-23 — mapa, informe de la misión y release v1.0)
 - **Mapa en la pausa** (C): miniaturas generadas de las pantallas del juego (`tools/export_md_map.py`), solo las visitadas, marco amarillo en la actual. El JPG `mapa operation alexandra.jpg` ya no hace falta.
 - **Escenario detrás del HUD** en 18 pantallas (7, 11, 19, 22-25, 28, 30, 32, 38, 42-48): corregido (`loadScreen` borra las filas 0-5 del plano B).
 - **Informe de la misión** al ganar y al morir (tiempo, enemigos, objetos, zonas) y **mejor tiempo** en la SRAM.
@@ -48,7 +49,7 @@ rayo, jefe, pantalla final, pausa como el original, puntuación máxima en SRAM 
 ## Compilar y probar
 - **Compilar siempre desde PowerShell**: `& .\ports\md\build.bat` (desde bash falla sin avisar por el espacio de la ruta). ROM: `ports/md/out/rom.bin`.
 - **Consola**: `ports\md\deploy.bat` compila y envía a la EverDrive (`megalink`, la consola encendida en el menú de la EverDrive y el USB conectado; si no, `boot timeout`).
-- **Versión y release**: `GAME_VERSION` en `src/game.h` (sale en el título y los créditos) + serie `GM 00000000-10` y texto `V1.0` en `src/boot/rom_head.c`. `build.bat` llama a `tools/fix_rom_header.py` (fin de ROM = tamaño − 1 y checksum correcto; el de SGDK no cuadraba). Para publicar: copiar `out/rom.bin` a `release/operation-alexandra-md-vX.Y.bin` (las ROM no van al repositorio) y actualizar `release/README.txt`.
+- **Versión y release**: `GAME_VERSION` en `src/game.h` (sale en el título y los créditos) + serie `GM 00000000-14` y texto `V1.4` en `src/boot/rom_head.c` (ahora v1.4). `build.bat` llama a `tools/fix_rom_header.py` (fin de ROM = tamaño − 1 y checksum correcto; el de SGDK no cuadraba). Para publicar: copiar `out/rom.bin` a `release/operation-alexandra-md-vX.Y.bin` (las ROM no van al repositorio) y actualizar `release/README.txt`; después `python tools/make_msu_pack.py X.Y` y `gh release create` (con `--target` el SHA completo). Para rehacer una release: `git tag -f vX.Y <sha>`, `git push -f origin vX.Y` y `gh release upload vX.Y ... --clobber`. Copias para la SD: `everdrive\megalink.exe -cp <archivo> sd:/release/...` (la SD tiene `release/` con todas las versiones y `usb-games/rom.md` + `rom.cue` + WAV para pruebas con CD).
 - **Emulador**: `blastem\blastem.exe ports\md\out\rom.bin`. BlastEm no recibe teclas con otra ventana al frente: por eso los modos de prueba guiados. Capturar solo la ventana de BlastEm (nunca el escritorio): `tools/capture_blastem.ps1`.
 - **Modos de prueba** (`build.bat "EXTRA_FLAGS=-D..."`; borrar antes `out/src/main.o`, `out/src/menus.o` y `out/src/*.d`): la lista completa y qué hace cada uno está en `src/test.h` (que también define `TEST_GAME` = build que va directo a la partida). Los más usados: `TEST_SCREEN=n TEST_X TEST_Y`, `TEST_INPUT` (+ `TEST_AIM`/`TEST_WALKR`/`TEST_PAUSE`/`TEST_FEET`), `TEST_BOSS`, `TEST_MAP`, `TEST_STATS`, `TEST_TITLE`. Quitados el 23-nov `TEST_DBG` y `TEST_WARPSEQ`. Los builds de prueba se saltan la intro y el título.
 - Tras borrar o renombrar `.c`/`.h`, limpiar `out/src/*.d` o make falla con "No rule to make target".
@@ -103,6 +104,9 @@ START = pausa (CONTINUE/EXIT; **C** = mapa). En las opciones se puede cambiar di
 - **Tinta #4F = magenta pastel (255,128,255)**: `CPC_HW[0x4f]` de `gen_sprite_palette.py` está mal (verde). `cpc_render.HW` lo corrige. La tinta 0 de los tiles del juego es #4F (puntos rosas de los cristales de hielo).
 - Paleta de juego = `TINTAS_JUEGO` (no `PALETA0-7`, que son la nieve/HUD). Texto del original = glifo (pen 0) relleno con el degradado de un tile LUT (34 verde, 35 morado, 36 rojo1, 37 rojo2).
 - Fondos sin suavizar (`SIGMA=0`: con suavizado se borraban letras y esvásticas); sprites suavizados con `mdgfx.py`.
+- **Puntos sueltos en consola** (CRAM): cambiar la paleta con el haz dibujando deja puntos aunque la pantalla esté apagada (se dibuja el color de fondo). Los emuladores no lo muestran: hay que verlo en consola. Quedan unos pocos en el fundido título-juego con MODO MD aunque las paletas ya se escriben en el vblank (`palSafe`).
+- **`VDP_setHorizontalScrollTile` con `DMA_QUEUE`**: el array tiene que ser estático (la DMA lo lee en el vblank); al cambiar de modo de scroll con la pantalla apagada, escribir los valores por CPU.
+- **Refactorizar sin cambiar el juego**: compilar la versión anterior (`git archive HEAD ports/md`) y la nueva con los mismos modos de prueba y comparar capturas (hay unos fotogramas de desfase entre capturas; comparar a ojo). Desde bash, no encadenar con `&&` tras `powershell ... | Select-String` (devuelve 1 aunque compile bien).
 - Windows: rutas con espacios y `@`: en `.bat` usar `"%~dp0"`; escribir ficheros con la herramienta Write, no con `printf` de bash.
 - Comparar los gráficos con capturas del original que da el usuario, no solo con un render propio (que puede compartir el mismo error).
 

@@ -9,7 +9,7 @@
 
 Remake para **Sega Mega Drive** de *Operation Alexandra* (Amstrad CPC 64 KB, 2018), fiel al original en mecánica y datos y aprovechando el hardware de la MD (más colores, sonido FM). Se prueba en consola real con una Mega EverDrive Pro.
 
-- **Música en calidad CD (MSU-MD)**: la release v1.2 incluye un pack con la música original de McKlain para Mega EverDrive Pro, Mega SD y equipos con MSU-MD (opción «FUENTE MÚSICA» CD / FM). Sin MSU-MD suena la FM de siempre.
+- **Música en calidad CD (MSU-MD)**: desde la v1.2 cada release incluye un pack con la música original de McKlain para Mega EverDrive Pro, Mega SD y equipos con MSU-MD (opción «FUENTE MÚSICA» CD / FM). Sin MSU-MD suena la FM de siempre.
 - **[HANDOFF.md](HANDOFF.md)**: cómo está hecho, cómo compilar y probar.
 - **[ROADMAP.md](ROADMAP.md)**: qué falta.
 
