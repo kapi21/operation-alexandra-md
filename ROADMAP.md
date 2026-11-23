@@ -19,7 +19,7 @@ Pantalla de carga e intro del original · título con BEST/LAST SCORE y "MD VERS
 - Revisar las traducciones al francés con alguien nativo.
 - Mirar por qué la música suena aguda en MD.emu (opcional: en consola y en los demás emuladores va bien).
 - **Publicar**: pendiente de la respuesta de 4MHz al permiso (enviado el 22-nov; sin respuesta el 23-nov). 4MHz prepara su OA EX para NES (Kickstarter, lanzamiento previsto en Q1 2027); confirmar con 4MHz si la GPL v3 cubre también la música de McKlain (el código es GPL v3 según sus autores).
-- **GitHub y licencia**: añadir `LICENSE` (GPL v3) en la raíz del repo y decidir si el repo pasa a público o si el código se entrega con las ROM de las releases (la GPL lo exige a quien reciba la ROM).
+- **GitHub y licencia**: hecho el 23-nov (`LICENSE` GPL v3, releases antiguas borradas, zip de código fuente en v1.4). Pendiente decidir si el repo pasa a público (el zip sigue sirviendo mientras sea privado).
 - ~~Afinar de oído los timbres FM~~: hecho el 23-nov (publicado en la v1.1).
 
 ## 2. Decidido (22 y 23-nov)
