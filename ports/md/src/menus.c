@@ -286,8 +286,8 @@ void creditsRoll(void)              // va tras castShow: la musica del menu ya s
 // ---------------- opciones ----------------
 // Etiqueta en morado y valor en rojo (rojo2 el de la linea elegida), con el triangulo delante de la elegida. Izq/der cambia el valor,
 // A/C/START entra en las acciones, B vuelve. Se guardan en la SRAM al salir.
-enum { OP_LANG, OP_MUSIC, OP_SFX, OP_DIFF, OP_BUTTONS, OP_UPJUMP, OP_MD, OP_TEST, OP_INTRO, OP_CLEAR, OP_BACK, OP_COUNT };
-#define OPT_ROW0 9           // 11 lineas: filas 9..19
+enum { OP_LANG, OP_MUSIC, OP_SFX, OP_SOURCE, OP_DIFF, OP_BUTTONS, OP_UPJUMP, OP_MD, OP_TEST, OP_INTRO, OP_CLEAR, OP_BACK, OP_COUNT };
+#define OPT_ROW0 9           // 12 lineas: filas 9..20
 #define OPT_LCOL 6
 #define OPT_VCOL 21
 static const SongDef* const TEST_SONGS[3] = { &song_menu, &song_ingame, &song_intro };
@@ -299,6 +299,7 @@ static void optValue(u8 item, bool sel)
     {
         case OP_LANG: v = TX(T_O_LANGNAME); break;
         case OP_MUSIC: case OP_SFX: { u8 n = item == OP_MUSIC ? opt.music : opt.sfx; for (u8 k = 0; k < 7; k++) b[k] = k < n ? '[' : ']'; b[7] = 0; break; }
+        case OP_SOURCE: v = (msuOn && opt.cd) ? "CD" : "FM"; break;          // sin MSU-MD solo hay FM
         case OP_DIFF: v = TX(opt.diff == 0 ? T_O_EASY : opt.diff == 1 ? T_O_NORMAL : T_O_HARD); break;
         case OP_BUTTONS: b[0] = opt.swap ? 'B' : 'A'; b[1] = ' '; b[2] = '/'; b[3] = ' '; b[4] = opt.swap ? 'A' : 'B'; b[5] = 0; break;
         case OP_UPJUMP: v = TX(opt.upjump ? T_O_ON : T_O_OFF); break;
@@ -319,7 +320,7 @@ static void optValue(u8 item, bool sel)
 }
 static void optDraw(u8 sel)
 {
-    static const u16 LABEL[OP_COUNT] = { T_O_LANGUAGE, T_O_MUSIC, T_O_SFX, T_O_DIFFICULTY, T_O_BUTTONS, T_O_UPJUMP, T_O_MDMODE, T_O_SOUNDTEST, T_O_INTRO, T_O_CLEAR, T_O_BACK };
+    static const u16 LABEL[OP_COUNT] = { T_O_LANGUAGE, T_O_MUSIC, T_O_SFX, T_O_SOURCE, T_O_DIFFICULTY, T_O_BUTTONS, T_O_UPJUMP, T_O_MDMODE, T_O_SOUNDTEST, T_O_INTRO, T_O_CLEAR, T_O_BACK };
     for (u8 r = 6; r < 28; r++) titleRow(r);
     titleCenter(TX(T_O_TITLE), 7, C_GREEN);
     for (u8 i = 0; i < OP_COUNT; i++)
@@ -369,6 +370,7 @@ static void optionsScreen(void)
                 case OP_LANG: opt.lang = (opt.lang + NUM_LANGS + d) % NUM_LANGS; break;
                 case OP_MUSIC: if ((d > 0 && opt.music < 7) || (d < 0 && opt.music > 0)) opt.music += d; break;
                 case OP_SFX: if ((d > 0 && opt.sfx < 7) || (d < 0 && opt.sfx > 0)) opt.sfx += d; break;
+                case OP_SOURCE: if (msuOn) { opt.cd ^= 1; soundSource(opt.cd); } else d = 0; break;
                 case OP_DIFF: opt.diff = (opt.diff + 3 + d) % 3; break;
                 case OP_BUTTONS: opt.swap ^= 1; break;
                 case OP_UPJUMP: opt.upjump ^= 1; break;

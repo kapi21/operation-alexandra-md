@@ -1,4 +1,4 @@
-OPERATION ALEXANDRA - MEGA DRIVE VERSION  v1.1
+OPERATION ALEXANDRA - MEGA DRIVE VERSION  v1.2
 ==============================================
 
 Port para Sega Mega Drive / Genesis de "Operation Alexandra" (Amstrad CPC, 2018),
@@ -19,11 +19,19 @@ Villena y Urusergi; algoritmo de Magnus Lind). La Tommy Gun es un guino de los a
 
 
 ARCHIVO
-  operation-alexandra-md-v1.1.bin  -  ROM de 768 KB con SRAM (guarda el record y las opciones).
+  operation-alexandra-md-v1.2.bin  -  ROM de 768 KB con SRAM (guarda el record y las opciones).
   Funciona en Mega Drive / Genesis PAL y NTSC (cartucho flash tipo EverDrive) y en emuladores.
   Probado en consola PAL y NTSC (Mega EverDrive Pro), Genesis Plus GX, Kega Fusion, PicoDrive
   y MD.emu (en este ultimo la musica suena mas aguda que en la consola).
   En una EverDrive, vuelve a su menu con RESET antes de apagar para que se guarde la SRAM.
+
+
+MUSICA EN CALIDAD CD (MSU-MD)
+  operation-alexandra-md-v1.2-msu.zip contiene la misma ROM (.md), un .cue y tres WAV con la musica
+  original de McKlain, para Mega EverDrive Pro, Mega SD y equipos con MSU-MD. Copia todo junto a la
+  misma carpeta de la tarjeta SD y lanza el .md (el .cue debe llamarse igual que la ROM). En OPCIONES,
+  "FUENTE MUSICA" elige CD o FM; sin MSU-MD o sin los WAV el juego suena en FM como siempre. Los
+  efectos siguen siendo FM/PSG. Driver MSU-MD de Krikzz (licencia MIT).
 
 
 CONTROLES
@@ -57,6 +65,8 @@ QUE INCLUYE
 
 
 CAMBIOS
+  v1.2  Version con musica en calidad CD (MSU-MD): intro, menu y juego a partir de la musica original;
+        opcion FUENTE MUSICA (CD / FM) en las opciones. Sin MSU-MD, igual que la v1.1.
   v1.1  Timbres de musica y efectos afinados de oido en consola (menos chillones). Creditos
         de terceros (Arkos Tracker y Chicago's 30) en el rodillo final.
   v1.0  Mapa en la pausa, informe de la mision y mejor tiempo; arreglado el escenario que
@@ -82,5 +92,9 @@ Controls: A fire, B jump (also Up, optional), Down crouch, START pause, C in pau
 swapped in the options. Options: language (EN/ES/FR), music and sound volume, difficulty,
 buttons, MD MODE (screen fades, hardware shadow lighting, particle snow; off by default),
 sound test, watch intro, clear record. Saves record, options and best time to SRAM.
+CD-quality music (MSU-MD): the zip has the same ROM plus a .cue and three WAV files with McKlain's original
+music, for Mega EverDrive Pro, Mega SD and other MSU-MD devices. Copy everything into the same SD folder and run
+the .md (the .cue must be named like the ROM). OPTIONS > MUSIC SOURCE selects CD or FM; without MSU-MD or the WAV files
+the game plays FM as usual. MSU-MD driver by Krikzz (MIT license).
 MD extras: pause map (visited areas) and a mission report at the end (time, kills, items,
 areas explored). Tested on PAL and NTSC hardware, Genesis Plus GX, Kega Fusion, PicoDrive, MD.emu.

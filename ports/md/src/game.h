@@ -5,7 +5,7 @@
 #include "lang_data.h"
 // Lo que comparten main.c (la partida) con menus.c (titulo, opciones, creditos, estadisticas) e intro.c
 
-#define GAME_VERSION "1.1"          // tambien en la cabecera (src/boot/rom_head.c) y en release/README.txt
+#define GAME_VERSION "1.2"          // tambien en la cabecera (src/boot/rom_head.c) y en release/README.txt
 
 // VRAM: HUD desde TILE_USER_INDEX, fondo de la pantalla detras, fuente del titulo 160 tiles mas alla (el mapa de la pausa la pisa)
 #define HUD_TILE_BASE   TILE_USER_INDEX
@@ -14,7 +14,7 @@
 
 // opciones (se guardan en la SRAM). diff: 0 facil, 1 normal (el original), 2 dificil; swap: B dispara y A salta;
 // md: MODO MD (fundidos, penumbra con sombra del VDP, copos de nieve)
-typedef struct { u8 lang, music, sfx, diff, swap, upjump, md; } Options;
+typedef struct { u8 lang, music, sfx, diff, swap, upjump, md, cd; } Options;       // cd: musica del CD (MSU-MD) en vez de la FM, si hay MSU-MD
 extern Options opt;
 extern bool devMode;                 // modo desarrollador (arriba arriba abajo abajo izq der izq der B A en el titulo)
 #define TX(id) texts[opt.lang][id]

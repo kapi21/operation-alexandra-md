@@ -33,3 +33,7 @@ archive/downloads/*.zip
 release/*.bin
 release/*.md
 
+/msu/
+
+release/*.zip
+release/msu-pack-*/

@@ -4,6 +4,7 @@
 
 Remake para **Sega Mega Drive** de *Operation Alexandra* (Amstrad CPC 64 KB, 2018), fiel al original en mecánica y datos y aprovechando el hardware de la MD (más colores, sonido FM). Se prueba en consola real con una Mega EverDrive Pro.
 
+- **Música en calidad CD (MSU-MD)**: la release v1.2 incluye un pack con la música original de McKlain para Mega EverDrive Pro, Mega SD y equipos con MSU-MD (opción «FUENTE MÚSICA» CD / FM). Sin MSU-MD suena la FM de siempre.
 - **[HANDOFF.md](HANDOFF.md)**: cómo está hecho, cómo compilar y probar.
 - **[ROADMAP.md](ROADMAP.md)**: qué falta.
 
@@ -33,6 +34,8 @@ archive/               cartucho .cpr original (referencia)
 
 Juego original: Javier García Navarro (@_jgnavarro), código y motor; Rafa Castillo (@Azicuetano), gráficos y diseño; John McKlain (@elmcklain), música y efectos.
 Versión Mega Drive: Kapitostes, 2026.
+
+Driver **MSU-MD** de Krikzz ([krikzz/msu-md](https://github.com/krikzz/msu-md), licencia MIT, en `ports/md/msu/`).
 
 Código de terceros que usa el original y que se mantiene aquí: reproductor de música **Arkos Tracker** de Targhan (la música de la versión Mega Drive sale de un port a Python de su reproductor) y descompresor **Exomizer 2** (Metalbrain, optimizado por Antonio Villena y Urusergi; algoritmo de Magnus Lind), con el que va comprimido el juego en el disco.
 

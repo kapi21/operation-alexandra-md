@@ -1,5 +1,6 @@
 #include <genesis.h>
 #include "sound_data.h"
+#include "intro_data.h"
 #include "sound.h"
 
 // ---------------- sonido: musica y efectos del original en FM (YM2612) + ruido en el PSG ----------------
@@ -81,7 +82,59 @@ static volatile u8 fmQ[4];
 static volatile u8 fmQh = 0, fmQt = 0;
 
 void fxPlay(u8 id) { u8 h = fmQh; if (((h + 1) & 3) != fmQt) { fmQ[h] = id; fmQh = (h + 1) & 3; } }
-void songPlay(const SongDef* sg) { sSongStop = FALSE; sSongReq = sg; }
+// ---------------- musica en CD (MSU-MD: Mega CD o Mega EverDrive Pro con un .cue junto a la ROM) ----------------
+// Si hay MSU-MD la musica del juego suena desde la pista de audio y la FM queda para los efectos; si no, todo como antes. Las ordenes se
+// escriben desde el hilo principal (songPlay/soundStop/soundVolume), nunca desde la HInt. Pistas del .cue: 1 intro, 2 menu, 3 juego.
+extern u16 msu_drv(void);                     // src/msu_drv.s: 0 = hay MSU-MD, 1 = no
+#define MCD_CMD  (*(vu16*) 0xA12010)
+#define MCD_ARG  (*(vu32*) 0xA12012)
+#define MCD_CK   (*(vu8*)  0xA1201F)
+#define MCD_STAT (*(vu8*)  0xA12020)          // 0 listo, 1 iniciando, 2 ocupado
+bool msuOn = FALSE;
+static bool msuPlaying = FALSE, useCd = TRUE;
+void soundSource(bool cd) { useCd = cd; }
+static bool msuReady(void) { for (u32 i = 0; i < 300000; i++) if (!MCD_STAT) return TRUE; return FALSE; }
+static void msuCmd(u16 cmd, bool withArg, u32 arg)
+{
+    if (!msuReady()) return;
+    MCD_CMD = cmd; if (withArg) MCD_ARG = arg;
+    MCD_CK++;
+}
+void msuInit(void)
+{
+    if (msu_drv()) return;                    // sin hardware MSU-MD
+    for (u32 i = 0; i < 300000 && MCD_STAT != 1; i++) { }
+    for (u32 i = 0; i < 300000 && MCD_STAT == 1; i++) { }
+    if (!msuReady()) return;
+    msuOn = TRUE;
+    msuCmd(0x1601, FALSE, 0);                 // NOSEEK: sin la espera de busqueda del CD (si no, el bucle tiene un hueco)
+}
+static volatile bool sCdMute = FALSE;           // musica FM muda pero la cancion sigue (en la intro, para los chasquidos del dialogo)
+// pista del .cue de cada cancion (0 = sin pista: suena la FM), sector donde vuelve el bucle (loop = FALSE: suena una vez) y si la FM sigue en
+// silencio. Los sectores son 75 por segundo y el bucle es el de la version FM (fotogramas de 50 Hz): menu 1152 = 23,04 s, juego 5760 = 115,2 s.
+static u8 msuTrack(const SongDef* sg, u32* loopSectors, bool* loop, bool* keepFm)
+{
+    *loop = TRUE; *keepFm = FALSE;
+    if (sg == &song_ingame) { *loopSectors = 5760UL * 75 / 50; return 3; }
+    if (sg == &song_menu) { *loopSectors = 1152UL * 75 / 50; return 2; }
+    if (sg == &song_intro) { *loop = FALSE; *keepFm = TRUE; return 1; }       // una vez; la FM sigue muda para los chasquidos (soundClick)
+    return 0;
+}
+void songPlay(const SongDef* sg)
+{
+    u32 lp = 0; bool loop = TRUE, keep = FALSE; u8 tr = (msuOn && useCd) ? msuTrack(sg, &lp, &loop, &keep) : 0;
+    if (tr)
+    {
+        if (keep) { sCdMute = TRUE; sSongStop = FALSE; sSongReq = sg; }      // la cancion FM corre muda (solo suenan los chasquidos)
+        else { sCdMute = FALSE; sSongReq = NULL; sSongStop = TRUE; }         // la FM de la musica calla
+        if (loop) msuCmd(0x1A00 | tr, TRUE, lp);                            // PLAYOF: bucle volviendo al sector lp
+        else msuCmd(0x1100 | tr, FALSE, 0);                                 // PLAY: una vez
+        msuPlaying = TRUE;
+        return;
+    }
+    if (msuPlaying) { msuCmd(0x1300, FALSE, 0); msuPlaying = FALSE; }      // la musica anterior era del CD: parar
+    sCdMute = FALSE; sSongStop = FALSE; sSongReq = sg;
+}
 
 // OJO: el 68000 solo puede escribir en el YM2612 (zona del Z80) si tiene el bus del Z80; YM2612_writeReg no lo pide (en emuladores funciona sin pedirlo, en consola no)
 static void fmInit(void)
@@ -144,6 +197,7 @@ static void soundTick(void)          // un paso de 50 Hz (lo llama la HInt con u
             const u8* f = (c == 0 && sClick) ? sClick : m + c * 3;         // intro: el canal 1 lo marcan los chasquidos del dialogo
             u16 fr = f[0] | (f[1] << 8); u8 tl = f[2] & 0x7F; bool retrig = (f[2] & 0x80) != 0;
             if (tl != 127) tl = (vMusic == 0) ? 127 : (tl + (7 - vMusic) * 4 > 126 ? 126 : tl + (7 - vMusic) * 4);    // volumen de la musica (opciones)
+            if (sCdMute && !(c == 0 && sClick)) tl = 127;                   // musica del CD: la FM solo da los chasquidos de la intro
             const FmPatch* p = &fmPatches[sSong->patch[c]];
             if (tl == 127)
             {
@@ -162,7 +216,7 @@ static void soundTick(void)          // un paso de 50 Hz (lo llama la HInt con u
                 YM2612_writeReg(0, 0x28, 0xF0 | c); mKeyed[c] = TRUE;
             }
         }
-    if (m) nz = attNoise(m[9], vMusic);
+    if (m && !sCdMute) nz = attNoise(m[9], vMusic);
     // --- efectos (FM + ruido PSG) ---
     for (u8 c = 0; c < 2; c++)
     {
@@ -184,6 +238,7 @@ static void soundTick(void)          // un paso de 50 Hz (lo llama la HInt con u
 void soundStop(void)          // solo marca: el YM lo toca unicamente soundTick (HInt), para no mezclar accesos
 {
     sSongReq = NULL; sSongStop = TRUE; sFxStop = TRUE; sClick = NULL;
+    if (msuPlaying) { msuCmd(0x1300, FALSE, 0); msuPlaying = FALSE; }
     fmQh = fmQt = 0;
     PSG_reset();
 }
@@ -210,4 +265,8 @@ void soundInit(void)
 }
 
 void soundClick(const u8* f3) { sClick = f3; }
-void soundVolume(u8 music, u8 fx) { vMusic = music > 7 ? 7 : music; vFx = fx > 7 ? 7 : fx; }
+void soundVolume(u8 music, u8 fx)
+{
+    vMusic = music > 7 ? 7 : music; vFx = fx > 7 ? 7 : fx;
+    if (msuOn) msuCmd(0x1500 | (vMusic * 255 / 7), FALSE, 0);              // volumen del CD
+}

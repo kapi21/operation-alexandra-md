@@ -95,7 +95,8 @@ T = {
     "O_UPJUMP": ("UP TO JUMP", "ARRIBA SALTA", "HAUT = SAUT", 13),
     "O_ON": ("ON", "SI", "OUI", 12),
     "O_OFF": ("OFF", "NO", "NON", 12),
-    "O_MDMODE": ("MD MODE", "MODO MD", "MODE MD", 13),
+    "O_SOURCE": ("MUSIC SOURCE", "FUENTE MUSICA", "SOURCE AUDIO", 13),     # FM / CD (CD solo con MSU-MD)
+    "O_MDMODE":("MD MODE", "MODO MD", "MODE MD", 13),
     "O_SOUNDTEST": ("SOUND TEST", "PRUEBA SONIDO", "TEST SON", 13),
     "O_SONG": ("MUSIC", "MUSICA", "MUSIQUE", 8),
     "O_FX": ("FX", "EFECTO", "SON", 8),

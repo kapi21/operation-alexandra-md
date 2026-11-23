@@ -35,7 +35,7 @@ static u32 taken = 0;            // bit = ID del objeto (TABLA_OBJETOS del origi
 static u32 suppressed = 0;       // IDs desactivados hasta recargar la pantalla (texto sin desactivar del original)
 
 // ---------------- opciones (menu del titulo; se guardan en la SRAM) ----------------
-Options opt = { LANG_EN, 7, 7, 1, 0, 1, 0 };
+Options opt = { LANG_EN, 7, 7, 1, 0, 1, 0, 1 };
 #ifdef TEST_GAME
 bool devMode = TRUE;       // los builds de prueba usan las teclas de depuracion
 #else
@@ -818,7 +818,11 @@ static void optLoad(void)
         if (sum == SRAM_readByte(23) && b[0] < NUM_LANGS && b[1] <= 7 && b[2] <= 7 && b[3] <= 2 && b[4] <= 1 && b[5] <= 1 && b[6] <= 1)
         { opt.lang = b[0]; opt.music = b[1]; opt.sfx = b[2]; opt.diff = b[3]; opt.swap = b[4]; opt.upjump = b[5]; opt.md = b[6]; }
     }
+    // fuente de la musica (CD / FM): 'CM01' en el byte 224, valor y su complemento; sin dato, CD si hay MSU-MD
+    opt.cd = 1;
+    if (SRAM_readLong(224) == 0x434D3031UL && (u8) (SRAM_readByte(228) ^ SRAM_readByte(229)) == 0xFF && SRAM_readByte(228) <= 1) opt.cd = SRAM_readByte(228);
     SRAM_disable();
+    soundSource(opt.cd);
     soundVolume(opt.music, opt.sfx);
 }
 void optSave(void)
@@ -828,6 +832,7 @@ void optSave(void)
     SRAM_writeLong(12, OPT_MAGIC);
     for (u8 k = 0; k < 7; k++) { SRAM_writeByte(16 + k, b[k]); sum += b[k]; }
     SRAM_writeByte(23, sum);
+    SRAM_writeLong(224, 0x434D3031UL); SRAM_writeByte(228, opt.cd); SRAM_writeByte(229, (u8) ~opt.cd);
     SRAM_disable();
 }
 void hiSave(void)
@@ -982,6 +987,7 @@ static void resetGame(void)
 int main(bool hardReset)
 {
     VDP_setScreenWidth320();
+    msuInit();                  // musica en CD si hay MSU-MD (Mega CD / EverDrive Pro con .cue)
     soundInit();
     hiLoad();
     bestLoad();
