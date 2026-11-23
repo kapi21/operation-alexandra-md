@@ -57,9 +57,8 @@ QUE INCLUYE
 
 
 CAMBIOS
-  v1.1  Timbres de musica y efectos afinados de oido en consola (menos chillones). Taller de
-        timbres secreto en el titulo (izq izq der der arriba abajo arriba abajo B A) para
-        ajustarlos y guardarlos en la SRAM.
+  v1.1  Timbres de musica y efectos afinados de oido en consola (menos chillones). Creditos
+        de terceros (Arkos Tracker y Chicago's 30) en el rodillo final.
   v1.0  Mapa en la pausa, informe de la mision y mejor tiempo; arreglado el escenario que
         se veia detras del marcador en algunas pantallas.
   v0.9  Primera version publica.
