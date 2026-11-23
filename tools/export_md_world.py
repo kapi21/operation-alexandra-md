@@ -133,6 +133,10 @@ def stile_aliases(path):
         pend = []
     return out
 
+# M del logo del titulo (tintas del CPC por pixel de modo 0: 7 rojo, 4 granate, C naranja, E amarillo, 1 negro), hecha con la N y la X del logo
+LOGO_M = ("EC111EC1", "C7111C71", "C771C774", "77717774", "77777774", "C7777774", "77777774", "77777774",
+          "77777774", "77747774", "77747774", "77444774", "77444774", "44411444", "44411444", "11111111")
+
 _TS = None
 def render_idx(grid):
     global _TS
@@ -174,13 +178,22 @@ def export_screen(n, stiles, objs=(), alias=None):
                     cells.append((gy + bmd.Y_OFFSET_TILES, gx))
         foot.append((oid, kind, ox, oy + 1, st["width"], st["height"], cells, aux))
     pal = [(255, 128, 255) if i == 0 else CPC_HW[k] for i, k in enumerate(bmd.PALETA0)]      # pen 0 = tinta #4F = magenta pastel (verificado en el original: puntos rosas de los cristales); CPC_HW[0x4f] esta mal (verde)
-    def to_tiles(g):
-        idx = render_idx(g)[:, ::2]
+    def to_tiles(g, idx=None):
+        idx = (render_idx(g) if idx is None else idx)[:, ::2]
         rgb = mdgfx.edge_smooth(np.array(pal, np.float32)[idx], sigma=SIGMA)
         rgb = mdgfx.snap_md(np.repeat(rgb, 2, axis=1))
         H, W = rgb.shape[:2]
         return rgb.reshape(H // 8, 8, W // 8, 8, 3).transpose(0, 2, 1, 3, 4).reshape(-1, 8, 8, 3)
-    tiles = to_tiles(gfull)
+    if n == 0:      # "MD" junto a ALEXANDRA (filas 2-3 del original): la D es la del logo y la M, que el logo no tiene, se dibuja con su estilo
+        for ty in range(2):
+            for tx in range(2): gfull[2 + ty][32 + tx] = (1 << 8) | ((0x62, 0x63), (0x7b, 0x73))[ty][tx]
+        idx0 = render_idx(gfull).copy()
+        y0 = (2 + bmd.Y_OFFSET_TILES) * 8
+        for r, row in enumerate(LOGO_M):
+            for c, ch in enumerate(row): idx0[y0 + r, 240 + 2 * c: 242 + 2 * c] = int(ch, 16)
+        tiles = to_tiles(gfull, idx0)
+    else:
+        tiles = to_tiles(gfull)
     if n == 0:      # estrella del titulo (Pinta_Supertile_HL en fila 0, col 29 -> filas MD 1-2, fuera de la rejilla de 24 filas)
         fk = [[0] * 40 for _ in range(24)]
         for ty in range(2):

@@ -37,6 +37,27 @@ def cells_of(pens200x160):
 def tile_hex(t): return "{" + ",".join("0x" + "".join(f"{v:X}" for v in row) for row in t) + "}"
 
 
+# "MD" bajo la estrella y CPCRETRODEV'18, con la D bajo la ultima A del logo. Letra del logo de la carga = la del titulo con
+# algunas filas repetidas (22 en vez de 16): la D se copia de ALEXANDRA y la M es la del titulo (export_md_world.LOGO_M) estirada igual.
+MD_X, MD_Y, D_SRC = 136, 44, (128, 9)
+M_ROWS = [0, 1, 1, 2, 3, 3, 4, 5, 5, 6, 7, 8, 8, 9, 9, 10, 11, 11, 12, 13, 13, 14]
+def stamp_md(pens, rgb):
+    from export_md_world import LOGO_M
+    pens = pens.copy()
+    pen_of = lambda c: int(pens[(rgb == c).all(-1)][0])
+    m_pen = {'1': pen_of((0, 0, 0)), '7': pen_of((255, 0, 0)), '4': pen_of((128, 0, 0)), 'C': pen_of((255, 128, 0)), 'E': pen_of((255, 255, 0))}
+    black = m_pen['1']
+    glyph = np.full((22, 16), black, pens.dtype)
+    for r, mr in enumerate(M_ROWS): glyph[r, :8] = [m_pen[ch] for ch in LOGO_M[mr]]
+    glyph[:, 8:] = pens[D_SRC[1]:D_SRC[1] + 22, D_SRC[0]:D_SRC[0] + 8]
+    ink = glyph != black
+    edge = np.zeros((24, 18), bool)                     # contorno negro de 1 pixel para que se lea sobre el dibujo
+    for dy in range(3):
+        for dx in range(3): edge[dy:dy + 22, dx:dx + 16] |= ink
+    pens[MD_Y - 1:MD_Y + 23, MD_X - 1:MD_X + 17][edge] = black
+    pens[MD_Y:MD_Y + 22, MD_X:MD_X + 16][ink] = glyph[ink]
+    return pens
+
 def main():
     files = {n: d for n, d in ((n, dsk_extract.amsdos(d)[0]) for n, d in dsk_extract.files(dsk_extract.read_dsk(DSK)))}
     disc = files['DISC.BIN']
@@ -46,7 +67,8 @@ def main():
     for i in range(16): ld_ink[15 - i] = 0x40 | t[i]
     ld_ink[16] = 0x40 | t[16]
     scr = np.frombuffer(files['LOADERSP.SCR'], np.uint8)
-    ld_cells = cells_of(cr.pens(scr, [0, 40, 46, 0, 0, 0, 25, 30, 0, 7, 0, 0, 0x30, 0]))
+    ld_pens = cr.pens(scr, [0, 40, 46, 0, 0, 0, 25, 30, 0, 7, 0, 0, 0x30, 0])
+    ld_cells = cells_of(stamp_md(ld_pens, cr.rgb(ld_pens, ld_ink)))
     ld_tiles, ld_idx, ld_map = [], {}, []
     for c in ld_cells:
         k = c.tobytes()

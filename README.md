@@ -2,6 +2,11 @@
 
 <p align="center"><img src="docs/cover.jpg" alt="Operation Alexandra: póster con la portada oficial y capturas del juego" width="420"></p>
 
+<p align="center">
+  <img src="docs/screenshot_carga.png" alt="Pantalla de carga de la versión Mega Drive" width="400">
+  <img src="docs/screenshot_titulo.png" alt="Pantalla de título de la versión Mega Drive" width="400">
+</p>
+
 Remake para **Sega Mega Drive** de *Operation Alexandra* (Amstrad CPC 64 KB, 2018), fiel al original en mecánica y datos y aprovechando el hardware de la MD (más colores, sonido FM). Se prueba en consola real con una Mega EverDrive Pro.
 
 - **Música en calidad CD (MSU-MD)**: la release v1.2 incluye un pack con la música original de McKlain para Mega EverDrive Pro, Mega SD y equipos con MSU-MD (opción «FUENTE MÚSICA» CD / FM). Sin MSU-MD suena la FM de siempre.
