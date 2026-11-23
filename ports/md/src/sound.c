@@ -265,9 +265,11 @@ void soundInit(void)
     VDP_setHInterrupt(TRUE);
 }
 
+// volumen del CD con la musica al maximo (de 255): la grabacion suena mucho mas fuerte que los efectos FM/PSG; asi quedan parejos
+#define CD_VOL_MAX 128
 void soundClick(const u8* f3) { sClick = f3; }
 void soundVolume(u8 music, u8 fx)
 {
     vMusic = music > 7 ? 7 : music; vFx = fx > 7 ? 7 : fx;
-    if (msuOn) msuCmd(0x1500 | (vMusic * 255 / 7), FALSE, 0);              // volumen del CD
+    if (msuOn) msuCmd(0x1500 | (vMusic * CD_VOL_MAX / 7), FALSE, 0);       // volumen del CD
 }

@@ -52,7 +52,7 @@ MENU DEL TITULO
 
   MODO MD (desactivado por defecto; el juego es entonces como el original):
   fundidos de pantalla, penumbra con el modo sombra de la Mega Drive, nieve con particulas,
-  cielo con montanas y nubes con parallax y sprites con el contorno suavizado.
+  y en las pantallas de nieve un cielo con montanas y nubes que avanzan con el viento.
 
 
 QUE INCLUYE
@@ -66,8 +66,9 @@ QUE INCLUYE
 
 
 CAMBIOS
-  v1.4  MODO MD: en las pantallas de nieve el cielo lleva montanas y nubes con parallax, y los
-        sprites tienen el contorno suavizado. Cambiar CD/FM en las opciones se oye al momento.
+  v1.4  MODO MD: en las pantallas de nieve el cielo lleva montanas y nubes que avanzan con el
+        viento. Musica en CD mas baja respecto a los efectos; cambiar CD/FM en las opciones se
+        oye al momento. Arreglada una linea amarilla en el temblor del jefe.
   v1.3  "MD" junto al logo en la pantalla de carga y en el titulo; en espanol y frances el
         marcador dice SALUD / SANTE; arreglado un leve parpadeo del menu del titulo en espanol.
   v1.2  Version con musica en calidad CD (MSU-MD): intro, menu y juego a partir de la musica original;
@@ -95,8 +96,8 @@ Magnus Lind). The Tommy Gun is a nod to "Chicago's 30" (Topo Soft, 1988).
 
 Controls: A fire, B jump (also Up, optional), Down crouch, START pause, C in pause = map. Fire/jump can be
 swapped in the options. Options: language (EN/ES/FR), music and sound volume, difficulty,
-buttons, MD MODE (screen fades, hardware shadow lighting, particle snow, parallax mountains and clouds,
-smoothed sprite outlines; off by default),
+buttons, MD MODE (screen fades, hardware shadow lighting, particle snow, mountains and wind-driven
+clouds on the snowy screens; off by default),
 sound test, watch intro, clear record. Saves record, options and best time to SRAM.
 CD-quality music (MSU-MD): the zip has the same ROM plus a .cue and three WAV files with McKlain's original
 music, for Mega EverDrive Pro, Mega SD and other MSU-MD devices. Copy everything into the same SD folder and run

@@ -79,12 +79,12 @@ static bool skyOn = FALSE;
 static u8 skyLayer[28];                                       // capa de cada fila del plano B: 0 nada, 1 montanas, 2 nubes lejanas, 3 nubes cercanas
 static u16 skyT = 0;
 s16 bgShakeX = 0;
-static void skyApply(void)
+static void skyApply(TransferMethod tm)     // tm: DMA_QUEUE en el juego (se aplica en el vblank); CPU al cargar la pantalla (apagada)
 {
     static s16 v[28];                                                   // estatico: la DMA del vblank lo lee despues
     const s16 off[4] = { 0, 0, (s16) (skyT >> 4), (s16) (skyT >> 3) };      // nada, montanas fijas, nubes lejanas (~3 px/s), cercanas (~6 px/s)
     for (u8 r = 0; r < 28; r++) v[r] = off[skyLayer[r]] + bgShakeX;
-    VDP_setHorizontalScrollTile(BG_B, 0, v, 28, DMA_QUEUE);
+    VDP_setHorizontalScrollTile(BG_B, 0, v, 28, tm);
 }
 static bool skyCell(u8 c, u8 r)                // celda de cielo liso: el tile solo usa las tintas 1-13 de PAL1 (1 = negro; la cresta de nieve blanca usa la 14 y la 15)
 {
@@ -149,7 +149,7 @@ bool skyStart(void)
     VDP_setScrollingMode(HSCROLL_TILE, VSCROLL_PLANE);
     static s16 z[28];
     VDP_setHorizontalScrollTile(BG_A, 0, z, 28, CPU);
-    skyApply();
+    skyApply(CPU);                         // ya: si se esperase al vblank, el primer fotograma saldria con las filas descolocadas (basura)
     return TRUE;
 }
 void skyStop(void)
@@ -163,11 +163,11 @@ void skyUpdate(void)
 {
     if (!skyOn) return;
     skyT++;
-    skyApply();
+    skyApply(DMA_QUEUE);
 }
 void bgScroll(s16 v)                    // desplazamiento horizontal del fondo (temblores): con el cielo, en todas las filas
 {
     bgShakeX = v;
-    if (skyOn) skyApply(); else VDP_setHorizontalScroll(BG_B, v);
+    if (skyOn) skyApply(DMA_QUEUE); else VDP_setHorizontalScroll(BG_B, v);
 }
 

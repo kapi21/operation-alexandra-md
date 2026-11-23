@@ -47,7 +47,7 @@ static void titleGfx(void)
     SPR_reset(); gHeroSpr = NULL; gPortrait = NULL;
     loadScreen(0);
     VDP_clearPlane(BG_A, TRUE);
-    PAL_setPalette(PAL2, title_pal, CPU);
+    palSafe(32, title_pal, 16);
     titleBase = TITLE_TILE_BASE;
     VDP_loadTileData((const u32*) title_tiles, TITLE_TILE_BASE, TITLE_NTILES, CPU);
     VDP_setHorizontalScroll(BG_B, 0);
@@ -167,8 +167,8 @@ void castShow(void)
         const CastMember* c = &CAST[i];
         bool big = (c->def == &hero);
         s16 x = big ? 160 - 12 : 160 - 8, y = big ? 88 : (c->def == &pulpo) ? 80 : 96;     // todos con los pies en la linea 112, sobre el nombre
-        Sprite* sp = SPR_addSprite(sprDef(c->def), x, y, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
-        Sprite* ft = (c->def == &pulpo) ? SPR_addSprite(sprDef(&pulpo_aba), x, y + 16, TILE_ATTR(PAL1, TRUE, FALSE, FALSE)) : NULL;
+        Sprite* sp = SPR_addSprite(c->def, x, y, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+        Sprite* ft = (c->def == &pulpo) ? SPR_addSprite(&pulpo_aba, x, y + 16, TILE_ATTR(PAL1, TRUE, FALSE, FALSE)) : NULL;
         if (sp) { SPR_setAutoAnimation(sp, FALSE); SPR_setAnim(sp, c->anim); SPR_setFrame(sp, c->seq[0]); }
         if (ft) SPR_setAutoAnimation(ft, FALSE);
         titleCenter(TX(c->name), 16, C_RED2);
@@ -245,7 +245,7 @@ void creditsRoll(void)              // va tras castShow: la musica del menu ya s
     // el heroe, a la izquierda de donde se parara el agradecimiento (pies en la linea del texto: y 108..115)
     PAL_setPalette(PAL1, hero.palette->data, CPU);
     u8 tcol = (40 - strlen(TX(T_C_THANKS))) / 2;
-    Sprite* hs = SPR_addSprite(sprDef(&hero), tcol * 8 - 32, 116 - 24, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
+    Sprite* hs = SPR_addSprite(&hero, tcol * 8 - 32, 116 - 24, TILE_ATTR(PAL1, TRUE, FALSE, FALSE));
     static const u8 WALK[4] = { 0, 1, 2, 1 };          // DSPR_PROTA_ANDAR
     u8 wa = 0, wt = 0;
     if (hs) { SPR_setAutoAnimation(hs, FALSE); SPR_setAnim(hs, 0); SPR_setFrame(hs, 0); }

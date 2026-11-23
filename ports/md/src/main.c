@@ -14,10 +14,6 @@
 #include "test.h"
 #include "intro_data.h"
 
-// Hitbox del heroe dentro del sprite de 24x24 (margen lateral como el original)
-#define HB_L      4
-#define HB_R      19      // ultimo pixel ocupado
-#define HB_H      24
 #define WALK_SPEED 2      // px por frame
 
 // Trayectorias del original (H Bloques1KB.asm): px por paso, un paso cada 2 frames
@@ -26,14 +22,12 @@ static const u8 FALL_DOWN[] = { 2, 4, 4, 6, 6, 8 };   // luego 8 (GRAVEDAD)
 #define JUMP_LEN  sizeof(JUMP_UP)
 #define FALL_LEN  sizeof(FALL_DOWN)
 
-static u8 shakeT = 0;               // temblor de pantalla de las explosiones grandes de enemigos (fotogramas restantes)
+u8 shakeT = 0;                      // temblor de pantalla de las explosiones grandes de enemigos (fotogramas restantes)
 u16 sprPal = PAL2;          // paleta de los sprites del juego (PAL1 en las pantallas con efecto de luz, PAL2 en el resto)
 Sprite* gHeroSpr = NULL;
 const ScreenDef* cur;     // pantalla actual
 u8 curN;
-static bool bossOn = FALSE, bossDying = FALSE;   // jefe (pantalla 41): torretas lanzadas / sin vida
-static u8 bossHp = 30, bossFlashT = 0;
-static u32 taken = 0;            // bit = ID del objeto (TABLA_OBJETOS del original, pero 1 = ya cogido/usado/abierto)
+u32 taken = 0;                   // bit = ID del objeto (TABLA_OBJETOS del original, pero 1 = ya cogido/usado/abierto)
 static u32 suppressed = 0;       // IDs desactivados hasta recargar la pantalla (texto sin desactivar del original)
 
 // ---------------- opciones (menu del titulo; se guardan en la SRAM) ----------------
@@ -44,11 +38,8 @@ bool devMode = TRUE;       // los builds de prueba usan las teclas de depuracion
 bool devMode = FALSE;      // modo desarrollador: arriba arriba abajo abajo izq der izq der B A en el titulo
 #endif
 static const u8 INVULN_BY_DIFF[3] = { 120, 60, 40 };   // pasos de invulnerabilidad tras una herida (normal = INTERVALO_INVULNERABLE)
-static const s16 EBSPEED_BY_DIFF[3] = { 384, 512, 768 };   // velocidad de las balas enemigas (1/256 px por fotograma): 1,5 / 2 / 3
-#define PLAY_TOP     48          // orig y=40 (+8): inicio de la zona de juego bajo la HUD
-#define PLAY_BOTTOM  208         // orig y=200 (+8)
 
-static bool solidAt(s16 px, s16 py)
+bool solidAt(s16 px, s16 py)
 {
     if (px < 0 || py < 0 || px >= 320 || py >= 224) return TRUE;
     if (cur->col[(py >> 3) * 40 + (px >> 3)] != 0) return TRUE;           // 1 = duro, 2 = mortal (tambien duro)
@@ -78,10 +69,9 @@ static bool deadRow(s16 py, s16 x0, s16 x1)
     return deadAt(x1, py);
 }
 
-static bool feetAt(s16 px, s16 py);      // pies de un pulpo muerto: objeto sobre el que se puede subir (definida mas abajo)
 
 // Hay obstaculo en la columna px entre y0..y1 (incl.)
-static bool solidCol(s16 px, s16 y0, s16 y1)
+bool solidCol(s16 px, s16 y0, s16 y1)
 {
     for (s16 y = y0; y <= y1; y += 8) if (solidAt(px, y) || feetAt(px, y)) return TRUE;
     return solidAt(px, y1) || feetAt(px, y1);
@@ -107,92 +97,8 @@ u8 itemsGot = 0;
 #define SHOT_SHORT_DIAG 14     // en oblicuo (original LONG_DISPARO_OB=7)
 #define SHOT_SHORT_VERT 17     // vertical: la diagonal + 3 frames (~2 ladrillos de 8 px a 5 px/frame)
 #define FIRE_INTERVAL 24       // INTERVALO_DISPARO=12 pasos del original x 2 frames por paso
-#define MAX_ENEMIES   6
-#define MAX_EBULLETS  3        // DISPARO2..4 del original (disparos enemigos)
-#define ENEMY_HP      3
-#define EN_BABOSA     0
-#define EN_RANA       1        // rana corredora: como la babosa pero invulnerable y con giros al azar
-#define EN_ALMEJA     2        // almeja facil: se abre, dispara y solo es vulnerable abierta
-#define EN_ALMEJA_D   3        // almeja dificil: patrulla y es invulnerable
-#define EN_DISPARADOR 4        // dispara en horizontal cada 'cad' pasos; 4 impactos
-#define EN_RANAS      5        // rana saltadora: salta en vertical, invulnerable
-#define EN_PLANTA     6        // planta: se abre y lanza 2 bolas en parabola; 3 impactos
-#define EN_TORRETA    7        // torreta: gira, dispara dirigido; solo vulnerable en reposo
-#define EN_PULPO      8        // pulpo: cabeza 16x16 (4 impactos) + pies 16x16; patrulla; la variante 'dispara' se para y dispara cada 100..150 pasos
-#define EN_BOMBONA    9        // motor de la puerta de la pantalla 7: 1 impacto, inofensiva; al explotar abre la puerta ID 8
-#define FLASH_FRAMES  4      // destello blanco al recibir un disparo
-
 typedef struct { u8 st; s16 x, y, vx, vy; u8 t; Sprite* spr; } Bullet;   // st: 0 libre, 1 vuela, 2 explota
-typedef struct { bool alive; s16 x, y, min, max; s8 dir; u8 hp, t, exT; Sprite* spr; Sprite* ex; Sprite* ft;
-                 u8 type, w, h, ph, step, cad, fl, frm, tm, ji; bool vert; u16 cd, acc; } Enemy;
-typedef struct { bool on; u8 kind, pi; s8 sgn; s16 x, y; s32 fx, fy, vx, vy; Sprite* spr; } EBullet;   // kind 0 recta, 1 parabola (plantas)
-
 static Bullet bullets[MAX_BULLETS];
-static Enemy  enemies[MAX_ENEMIES];
-static EBullet ebullets[MAX_EBULLETS];
-
-static bool feetAt(s16 px, s16 py)
-{
-    for (u8 k = 0; k < MAX_ENEMIES; k++)
-    {
-        const Enemy* e = &enemies[k];
-        if (!e->alive && e->ft && px >= e->x && px < e->x + 16 && py >= e->y + 16 && py < e->y + 32) return TRUE;
-    }
-    return FALSE;
-}
-
-static void enFrame(Enemy* e, u8 f) { e->frm = f; SPR_setFrame(e->spr, f); }
-// MODO MD: sprites con el contorno suavizado a la resolucion de la MD (tools/refine_sprites_md.py); sin el modo, los de siempre
-const SpriteDefinition* sprDef(const SpriteDefinition* d)
-{
-    static const SpriteDefinition* const PAIRS[][2] = {
-        { &hero, &hero_md }, { &babosa, &babosa_md }, { &babosa_w, &babosa_w_md }, { &rana, &rana_md }, { &almeja, &almeja_md },
-        { &almeja_w, &almeja_w_md }, { &disparador, &disparador_md }, { &disparador_w, &disparador_w_md }, { &planta, &planta_md },
-        { &planta_w, &planta_w_md }, { &torreta, &torreta_md }, { &torreta_w, &torreta_w_md }, { &pulpo, &pulpo_md },
-        { &pulpo_w, &pulpo_w_md }, { &pulpo_aba, &pulpo_aba_md }, { &bombona, &bombona_md }, { &bombona_w, &bombona_w_md },
-        { &explo, &explo_md }, { &explo2, &explo2_md } };
-    if (opt.md)
-        for (u8 i = 0; i < sizeof(PAIRS) / sizeof(PAIRS[0]); i++) if (PAIRS[i][0] == d) return PAIRS[i][1];
-    return d;
-}
-static const SpriteDefinition* enDef0(u8 type, bool white)
-{
-    if (type == EN_BABOSA)     return white ? &babosa_w : &babosa;
-    if (type == EN_DISPARADOR) return white ? &disparador_w : &disparador;
-    if (type == EN_PLANTA)     return white ? &planta_w : &planta;
-    if (type == EN_PULPO)      return white ? &pulpo_w : &pulpo;
-    if (type == EN_BOMBONA)    return white ? &bombona_w : &bombona;
-    if (type == EN_TORRETA)    return white ? &torreta_w : &torreta;
-    if (type == EN_RANAS)      return &rana;
-    return white ? &almeja_w : &almeja;
-}
-static const SpriteDefinition* enDef(u8 type, bool white) { return sprDef(enDef0(type, white)); }
-static void enFlash(Enemy* e, bool on)
-{
-    SPR_setDefinition(e->spr, enDef(e->type, on));
-    SPR_setFrame(e->spr, e->frm);
-    e->fl = on ? FLASH_FRAMES : 0;
-}
-
-static bool hitEnemy(Enemy* e, s16 px, s16 py)
-{
-    return e->alive && px >= e->x - 2 && px <= e->x + e->w + 1 && py >= e->y - 2 && py <= e->y + e->h + 1;
-}
-
-static void killEnemy(Enemy* e)
-{
-    e->alive = FALSE;
-    SPR_releaseSprite(e->spr); e->spr = NULL;
-    if (e->ft) SPR_setFrame(e->ft, 3);                              // pulpo: los pies se quedan donde muere la cabeza (frame 3 del original)
-    // original: DSPR_EXPLOSION_MALO (16x16: almeja, planta, torreta, pulpo, bombona) o _MALO8 (16x8: babosa, rana, disparador), en la posicion del enemigo
-    bool big = (e->type == EN_ALMEJA || e->type == EN_ALMEJA_D || e->type == EN_PLANTA || e->type == EN_TORRETA || e->type == EN_PULPO || e->type == EN_BOMBONA);
-    if (big) shakeT = 12;
-    fxPlay(big ? 4 : 3);                                              // FX_exp_grande / FX_exp_pequena
-    e->ex = SPR_addSprite(sprDef(big ? &explo2 : &explo), e->x, e->y, TILE_ATTR(sprPal, TRUE, FALSE, FALSE));
-    e->exT = e->ex ? 28 : 0;          // 7 pasos (frames 0,0,1,2,3,4,5) x 4 ticks; sin sprite libre no hay explosion
-}
-static const u8 EXSEQ[7] = { 0, 0, 1, 2, 3, 4, 5 };
-
 // ---------------- estado del heroe que ve el HUD (hud.c) ----------------
 #ifdef TEST_LONGSHOT
 static bool longShot = TRUE;            // objeto 10 del original (TABLA_OBJETOS+10 == 0): disparo largo
@@ -203,7 +109,6 @@ u8  carried = 0xFF;                // objeto que lleva el heroe (lata, valvula..
 u32 score = 0, hiScore = 0;     // en unidades de 100 puntos (el original imprime 4 digitos + "00")
 
 // nombres antiguos (se usan en muchos sitios): ahora disparan los efectos del original
-static void sfxBoom(void) { fxPlay(FX_EXP_GRANDE); }
 static void sfxShot(void) { fxPlay(longShot ? FX_DISPARO_PROTA_L : FX_DISPARO_PROTA); }
 static void sfxPick(void) { fxPlay(FX_COGER_OBJETO); }
 
@@ -211,60 +116,9 @@ static void sfxPick(void) { fxPlay(FX_COGER_OBJETO); }
 void clearActors(void)
 {
     flakesStop();
-    for (u8 i = 0; i < MAX_ENEMIES; i++)
-    {
-        Enemy* e = &enemies[i];
-        if (e->spr) { SPR_releaseSprite(e->spr); e->spr = NULL; }
-        if (e->ex)  { SPR_releaseSprite(e->ex);  e->ex = NULL; }
-        if (e->ft)  { SPR_releaseSprite(e->ft);  e->ft = NULL; }
-        e->alive = FALSE;
-    }
+    enemiesClear();
     for (u8 i = 0; i < MAX_BULLETS; i++)
         if (bullets[i].st) { SPR_releaseSprite(bullets[i].spr); bullets[i].st = 0; }
-    for (u8 i = 0; i < MAX_EBULLETS; i++)
-        if (ebullets[i].on) { SPR_releaseSprite(ebullets[i].spr); ebullets[i].on = FALSE; }
-}
-
-static u16 rndRange(u16 a, u16 b) { return a + random() % (b - a + 1); }
-
-static u8 ebFree(void) { u8 n = 0; for (u8 i = 0; i < MAX_EBULLETS; i++) if (!ebullets[i].on) n++; return n; }
-static EBullet* ebNew(s16 sx, s16 sy)
-{
-    for (u8 j = 0; j < MAX_EBULLETS; j++)
-    {
-        EBullet* eb = &ebullets[j];
-        if (eb->on) continue;
-        eb->spr = SPR_addSprite(&bala, sx, sy, TILE_ATTR(sprPal, TRUE, FALSE, FALSE));
-        if (!eb->spr) return NULL;                                  // sin sprites libres: no dispara
-        eb->on = TRUE; eb->kind = 0; eb->pi = 0; eb->sgn = 1; eb->x = sx; eb->y = sy; eb->fx = (s32)sx << 8; eb->fy = (s32)sy << 8; eb->vx = eb->vy = 0;
-        SPR_setAutoAnimation(eb->spr, FALSE); SPR_setFrame(eb->spr, 5);
-        return eb;
-    }
-    return NULL;
-}
-// disparo dirigido al centro del heroe (H Disparo.asm: linea recta hasta donde estaba); (hx,hy) = esquina del heroe
-static bool ebAimed(s16 sx, s16 sy, s16 hx, s16 hy)
-{
-    EBullet* eb = ebNew(sx, sy);
-    if (!eb) return FALSE;
-    s32 dx = (s32)(hx + 12) - sx, dy = (s32)(hy + 12) - sy;
-    s32 ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;
-    s32 dist = (ax > ay ? ax : ay) + (ax > ay ? ay : ax) / 2; if (dist < 1) dist = 1;      // modulo aproximado
-    eb->vx = dx * EBSPEED_BY_DIFF[opt.diff] / dist; eb->vy = dy * EBSPEED_BY_DIFF[opt.diff] / dist;      // dificultad: velocidad de las balas
-    return TRUE;
-}
-
-// impacto de una bala del heroe en un enemigo (comprobaciones de colision_Disparos del original)
-static bool enemyHit(Enemy* e)            // TRUE si ha muerto (puntos: refrescar el HUD)
-{
-    bool vulnerable = (e->type == EN_BABOSA) || (e->type == EN_DISPARADOR) || (e->type == EN_PLANTA) || (e->type == EN_ALMEJA && e->ph != 0) || (e->type == EN_TORRETA && e->ph == 0) || (e->type == EN_PULPO) || (e->type == EN_BOMBONA);   // ranas, almeja dificil, torreta girando: la bala se absorbe
-    if (!vulnerable) { fxPlay(FX_IMP_ART_CERRADO); return FALSE; }          // la bala se absorbe
-    if (--e->hp != 0) { enFlash(e, TRUE); fxPlay((e->type == EN_DISPARADOR || e->type == EN_TORRETA || e->type == EN_BOMBONA) ? FX_IMP_ART_ABIERTO : FX_IMP_BIOLOGICO); return FALSE; }
-    killEnemy(e);
-    kills++;
-    score += (e->type == EN_TORRETA) ? 10 : (e->type == EN_PLANTA) ? 3 : (e->type == EN_PULPO) ? 5 : (e->type == EN_BOMBONA) ? 0 : (e->type == EN_ALMEJA || e->type == EN_DISPARADOR) ? 4 : 1;   // PUNTOS_*
-    if (score > hiScore) hiScore = score;
-    return TRUE;
 }
 
 static void restoreStatic(const StaticDef* st)          // vuelve a pintar el fondo bajo el objeto
@@ -310,6 +164,12 @@ bool mapOn = FALSE;          // mapa de la pausa a la vista: frameEnd no toca la
 bool faded = FALSE;
 static bool fadeBusy = FALSE;     // MODO MD: pantalla fundida a negro / fundido en marcha (los efectos de paleta esperan)
 void shadowSet(bool on) { if (on != shOn) { VDP_setHilightShadow(on); shOn = on; } }
+// escribe colores en la CRAM al empezar el vblank (con el haz dibujando, aunque sea el negro de la pantalla apagada, salen puntos en consola)
+void palSafe(u16 first, const u16* cols, u16 n)
+{
+    VDP_waitVSync();
+    PAL_setColors(first, cols, n, CPU);
+}
 void frameEnd(void)
 {
     SYS_doVBlankProcess();
@@ -365,22 +225,22 @@ void fadeOut(void)
     frameEnd();                                    // que se apliquen los cambios de paleta pendientes
     fadeBusy = TRUE;
     u16 src[64]; PAL_getColors(0, src, 64);
-    for (s8 k = 7; k >= 0; k--) { frameEnd(); frameEnd(); fadeWrite(src, k); }
+    for (s8 k = 7; k >= 0; k--) { frameEnd(); VDP_waitVSync(); fadeWrite(src, k); }      // cada paso justo al empezar el vblank (CRAM sin puntos)
     VDP_setEnable(FALSE);
     frameEnd();
     // con la pantalla ya apagada se devuelve la paleta: si la pantalla siguiente no carga otra (p. ej. del titulo a las opciones,
     // que comparten fondo), fadeIn sube desde negro hasta esta y no se queda en negro
-    PAL_setColors(0, src, 64, CPU);
+    palSafe(0, src, 64);
     faded = TRUE; fadeBusy = FALSE;
 }
 void fadeIn(void)
 {
     if (!faded) return;
     u16 src[64]; PAL_getColors(0, src, 64);
-    fadeWrite(src, 0);
+    VDP_waitVSync(); fadeWrite(src, 0);
     VDP_setEnable(TRUE);
     faded = FALSE; fadeBusy = TRUE;
-    for (u8 k = 1; k <= 8; k++) { frameEnd(); frameEnd(); fadeWrite(src, k); }
+    for (u8 k = 1; k <= 8; k++) { frameEnd(); VDP_waitVSync(); fadeWrite(src, k); }
     fadeBusy = FALSE;
 }
 
@@ -418,48 +278,6 @@ static void lightUpdate(void)
 
 static void lightRecover(void) { lightMode = 3; lightPhase = 2; lightT = 50; }   // al usar la gasolina en el generador
 
-// crea el enemigo i de la pantalla actual (sprite incluido)
-static void spawnEnemy(u8 i)
-{
-    Enemy* e = &enemies[i];
-    if (curN == 41 && !bossOn) { e->alive = FALSE; return; }      // jefe: las torretas se lanzan tras el texto de la sala
-    const EnemyDef* d = &cur->en[i];
-        if (d->type == 13 && (taken & (1UL << 8))) { e->alive = FALSE; return; }      // bombona: si la puerta ya esta abierta no aparece (Update_Bombona)
-        e->alive = TRUE; e->x = d->x; e->y = d->y;
-        static const u8 TYPE_MAP[14] = { EN_BABOSA, EN_RANA, EN_ALMEJA, EN_ALMEJA_D, EN_ALMEJA, EN_ALMEJA_D, EN_DISPARADOR, EN_RANAS, EN_PLANTA, EN_TORRETA, EN_TORRETA, EN_PULPO, EN_PULPO, EN_BOMBONA };
-        e->type = TYPE_MAP[d->type]; e->vert = (d->type == 4 || d->type == 5);
-        e->w = 16; e->h = (e->type == EN_ALMEJA || e->type == EN_ALMEJA_D || e->type == EN_PLANTA || e->type == EN_TORRETA || e->type == EN_PULPO || e->type == EN_BOMBONA) ? 16 : 8;      // pulpo: solo la cabeza (16x16) choca y recibe balas; los pies son decorativos, como en el original
-        if (e->vert) { e->min = e->y; e->max = e->y + d->range; }
-        else         { e->min = e->x; e->max = e->x + d->range; }
-        e->dir = (e->type == EN_DISPARADOR) ? d->dir : 1; e->hp = ENEMY_HP; e->t = 0; e->ex = NULL; e->ph = 0; e->step = 0;
-        // los que miran a la izquierda (tipos _IZQ) empiezan al final de su recorrido y van hacia la izquierda (Coge_Supersprites:
-        // DESP = IDESP y X = X + IDESP); los demas, al principio y hacia la derecha / abajo
-        if (d->dir < 0 && !e->vert && e->type != EN_DISPARADOR && e->type != EN_RANAS) { e->x = e->max; e->dir = -1; }
-        e->cad = d->cad; e->fl = 0; e->frm = 0; e->tm = 0; e->acc = 0;
-        if (e->type == EN_RANA) { e->hp = 1; e->cd = rndRange(25, 125); }
-        else if (e->type == EN_DISPARADOR) { e->hp = 4; e->cd = d->cad; }
-        else if (e->type == EN_ALMEJA || e->type == EN_ALMEJA_D) e->cd = rndRange(125, 200);
-        else if (e->type == EN_RANAS)
-        {
-            static const u8 FARR0[29] = { 96,88,80,72,64,56,48,40,32,24,16,0,0,0,0,0,0,0,16,24,32,40,48,56,64,72,80,88,96 };
-            e->cd = d->cad; e->acc = d->range; e->min = e->y; e->hp = 1;
-            e->ji = 0; for (u8 q = 0; q < 29; q++) if (FARR0[q] == d->range) { e->ji = q; break; }      // indice de inicio del salto = altura
-        }
-        else if (e->type == EN_BOMBONA) e->hp = 1;
-        else if (e->type == EN_PULPO) { e->hp = 4; e->t = (d->type == 12); e->cd = rndRange(100, 150); }     // t = 1: dispara
-        else if (e->type == EN_PLANTA) { e->hp = 3; e->cd = rndRange(0, 75) + d->cad; }
-        else if (e->type == EN_TORRETA) { e->hp = (d->type == 10) ? 1 : 5; e->cd = rndRange(0, 50) + d->cad; }
-        e->spr = SPR_addSprite(e->type == EN_RANA ? sprDef(&rana) : enDef(e->type, FALSE), e->x, e->y, TILE_ATTR(sprPal, TRUE, FALSE, FALSE));
-        if (!e->spr) { e->alive = FALSE; return; }
-        SPR_setAutoAnimation(e->spr, FALSE);
-        if (e->type == EN_PULPO)
-        {
-            e->ft = SPR_addSprite(sprDef(&pulpo_aba), e->x, e->y + 16, TILE_ATTR(sprPal, TRUE, FALSE, FALSE));
-            if (e->ft) SPR_setAutoAnimation(e->ft, FALSE);
-        }
-        enFrame(e, (e->type == EN_ALMEJA || e->type == EN_ALMEJA_D) ? 3 : 0);
-}
-
 // mapa de la pausa: pantallas visitadas en esta partida (bit n)
 
 void loadScreen(u8 n)
@@ -472,19 +290,17 @@ void loadScreen(u8 n)
     bgShakeX = 0; skyStop();
     cur = &screens[n]; curN = n; suppressed = 0;
     mapVisit(n);
-    PAL_setPalette(PAL0, cur->pal[0], CPU);
-    PAL_setPalette(PAL1, cur->pal[1], CPU);
     // tiles por DMA desde la ROM (datos const: la DMA lee directamente de ahi) y el mapa fila a fila con autoincremento
     // (antes 1120 VDP_setTileMapXY sueltos: ~5,5 fotogramas por pantalla)
     VDP_loadTileData((const u32*) cur->tiles, BG_TILE_BASE, cur->ntiles, DMA);
     VDP_setTileMapDataRectEx(BG_B, cur->map, BG_TILE_BASE, 0, 0, 40, 28, 40, CPU);
+    VDP_clearTileMapRect(BG_B, 40, 0, 24, 28);                // columnas del plano que no se ven: en los temblores asoman por el borde (se veia una linea de basura)
     if (n != 0 && n != 50) VDP_clearTileMapRect(BG_B, 0, 0, 40, 6);     // bajo el HUD: las 4 primeras filas del escenario las tapa el HUD en el original; aqui se verian por sus pixeles transparentes
     for (u8 i = 0; i < cur->nSt; i++)
         if (taken & (1UL << cur->st[i].id)) restoreStatic(&cur->st[i]);
     for (u8 i = 0; i < cur->nEn && i < MAX_ENEMIES; i++) spawnEnemy(i);
     initLight(n);
     bool shadowLight = opt.md && IS_LIGHT_SCREEN(n);          // MODO MD: penumbra con el modo sombra del VDP en vez de la paleta oscura
-    PAL_setPalette(PAL0, (palDark && !shadowLight) ? darkPal[0] : normPal[0], CPU); PAL_setPalette(PAL1, (palDark && !shadowLight) ? darkPal[1] : normPal[1], CPU); PAL_setPalette(PAL2, normPal[2], CPU); palPending = FALSE;   // pantalla apagada: se puede escribir ya
     shadowSet(shadowLight && palDark);
     snowOn = (n == 1 || n == 2 || n == 3 || n == 4 || n == 5 || n == 6 || n == 17 || n == 26); snowStep = 0; snowT = 0;
     beamOn = cur->beam; beamT = 0; beamYel = FALSE;      // la paleta exportada ya trae el naranja en el indice 15
@@ -495,14 +311,19 @@ void loadScreen(u8 n)
         bool sky = skyStart();                                // montanas y nubes con parallax (si el cielo da para ello)
         for (u8 k = 0; k < 16; k++) calm[k] = (k >= 2 && k <= 13) ? (sky ? sky_pal[k] : 0) : normPal[1][k];
         normPal[1] = calm;
-        PAL_setPalette(PAL1, calm, CPU);
         flakesStart();
     }
+    // paletas al final y todas juntas en el vblank: aunque la pantalla este apagada, cambiar la CRAM con el haz dibujando deja puntos
+    // sueltos en consola (se veian en el negro de los fundidos y de los cambios de pantalla)
+    u16 pal[48];
+    memcpy(pal, (palDark && !shadowLight) ? darkPal[0] : normPal[0], 32); memcpy(pal + 16, (palDark && !shadowLight) ? darkPal[1] : normPal[1], 32);
+    memcpy(pal + 32, normPal[2], 32);
+    palSafe(0, pal, 48); palPending = FALSE;
     VDP_setEnable(!faded);                                    // tras un fundido la pantalla se enciende en fadeIn()
 }
 
 // Abre una puerta: sube por el techo de 8 en 8 px dejando ver el fondo (original: Scroll_Puerta)
-static void openDoor(const StaticDef* d)
+void openDoor(const StaticDef* d)
 {
     fxPlay(FX_ABRE_PUERTA);
     for (u8 k = 1; k <= d->h; k++)
@@ -518,9 +339,7 @@ static void openDoor(const StaticDef* d)
     taken |= 1UL << d->id;
 }
 
-// ---------------- jefe de la pantalla 41 (H Boss.asm) ----------------
-// El cuerpo del jefe es un decorado (stile 'boss'); su "sprite5" es solo la caja de impactos (30 vidas). Hasta leer TEXTO_5/6 no hay
-// torretas ni jefe vulnerable. Al llegar a 0 vidas: explosiones aleatorias con temblor, TEXTO_7, pantalla final.
+// destello del jefe al recibir un disparo: paleta clara del fondo (TINTAS_FLASH, 3 frames del original). La usa boss.c
 static u16 lightenW(u16 w)
 {
     u16 r = (w >> 1) & 7, g = (w >> 5) & 7, b = (w >> 9) & 7;
@@ -528,7 +347,7 @@ static u16 lightenW(u16 w)
     r += (8 - r) / 3 + (r ? 1 : 0); g += (8 - g) / 3 + (g ? 1 : 0); b += (8 - b) / 3 + (b ? 1 : 0);
     return (u16)(((b > 7 ? 7 : b) << 9) | ((g > 7 ? 7 : g) << 5) | ((r > 7 ? 7 : r) << 1));
 }
-static void bossFlashPal(bool on)          // paleta clara del fondo (TINTAS_FLASH, 3 frames del original)
+void bossFlashPal(bool on)          // paleta clara del fondo (TINTAS_FLASH, 3 frames del original)
 {
     if (!on) { applyPal(lightMode == 2); return; }
     // se escribe en el vblank (frameEnd): cambiar la CRAM con el haz dibujando deja puntos de basura en consola
@@ -536,97 +355,8 @@ static void bossFlashPal(bool on)          // paleta clara del fondo (TINTAS_FLA
     palFlash = TRUE; palPending = TRUE;
 }
 
-static void bossStart(void)                // activa_enemigos_boss: las 4 torretas aparecen una a una (40 frames y explosion entre cada una)
-{
-    bossOn = TRUE;
-    for (u8 i = 0; i < cur->nEn && i < MAX_ENEMIES; i++)
-    {
-        spawnEnemy(i); sfxBoom();
-        for (u8 f = 0; f < 40; f++) { SPR_update(); frameEnd(); }
-    }
-}
-
-static void bossShake(u16 f) { bgScroll((f & 1) ? 4 : 0); }
-
-static void endText(const char* s, u8 col, u8 row)          // Imprime_Texto del final (fuente roja)
-{
-    for (u8 i = 0; s[i]; i++) if (s[i] != ' ') hudPut(hud_font[s[i] - 32], col + i, row);
-}
-
 Sprite *gPortrait = NULL;
-static bool gameOver = FALSE;      // la partida ha terminado (muerte o final): el bucle principal vuelve al titulo
-
-static void endScreen(void)                // pantalla 50 + textos finales, sin HUD; con una tecla reinicia
-{
-    SPR_setVisibility(gHeroSpr, HIDDEN); SPR_setVisibility(gPortrait, HIDDEN);
-    loadScreen(50);
-    VDP_clearPlane(BG_A, TRUE);        // fuera el HUD (el logo queda libre)
-    static const u8 ROWS[5] = { 13, 14, 15, 17, 20 };
-    for (u8 k = 0; k < 5; k++) endText(TX(T_END + k), (40 - strlen(TX(T_END + k))) / 2, ROWS[k]);      // centrados, como en el original
-    for (u8 g = 0; g < 9; g++) hudPut(hud_gameover[g], 16 + g, 23);
-    SPR_update();
-    waitFrames(30);
-#ifdef TEST_NOWAIT
-    for (;;) frameEnd();
-#endif
-    while (JOY_readJoypad(JOY_1) & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START)) frameEnd();
-    while (!(JOY_readJoypad(JOY_1) & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START))) frameEnd();
-    fadeOut();
-    statsScreen(TRUE);                     // version MD: informe de la mision
-    castShow();                            // presentacion de personajes
-    creditsRoll();                         // creditos finales (rodillo)
-    fadeOut();
-    gameOver = TRUE;
-}
-
-static void bossEnding(Sprite* heroSpr, u8 hp)    // ending (H Boss.asm)
-{
-    timing = FALSE;
-    s16 tx[4], ty[4];
-    for (u8 k = 0; k < 4; k++) { tx[k] = k < cur->nEn ? cur->en[k].x : 40 + k * 60; ty[k] = k < cur->nEn ? cur->en[k].y : 100; }
-    clearActors();                                                   // las torretas pasan a ser explosiones
-    static const s16 XR[4][2] = { { 0, 64 }, { 80, 144 }, { 160, 224 }, { 240, 304 } };       // rangos (bytes*4) de nueva_posicion_ee
-    Sprite* ex[4]; s16 ex_t[4];
-    for (u8 k = 0; k < 4; k++)
-    {
-        ex[k] = SPR_addSprite(sprDef(&explo2), tx[k], ty[k], TILE_ATTR(sprPal, TRUE, FALSE, FALSE)); SPR_setAutoAnimation(ex[k], FALSE);
-        SPR_setVisibility(ex[k], HIDDEN);
-        ex_t[k] = -(s16)((k + 1) * 8);                               // retraso inicial ID*4 pasos
-    }
-    for (u8 phase = 0; phase < 2; phase++)
-    {
-        if (phase == 1)
-        {
-            for (u8 k = 0; k < 4; k++) SPR_setVisibility(ex[k], HIDDEN);
-            bgScroll(0); SPR_update(); waitFrames(2);
-            showText(TEXTO(7));                                       // espera una tecla
-            for (u8 k = 0; k < 4; k++) { SPR_setFrame(ex[k], 5); SPR_setVisibility(ex[k], VISIBLE); }
-        }
-        for (u16 f = 0; f < 250; f++)                                // 250 pasos de 50 Hz (original)
-        {
-            bossShake(f);
-            if (phase == 0)
-                for (u8 k = 0; k < 4; k++)
-                {
-                    ex_t[k]++;
-                    if (ex_t[k] < 0) continue;
-                    if (ex_t[k] == 0) { SPR_setVisibility(ex[k], VISIBLE); sfxBoom(); }
-                    u8 step = ex_t[k] / 4;
-                    if (step >= 7)                                   // nueva_posicion_ee
-                    {
-                        SPR_setPosition(ex[k], XR[k][0] + random() % (XR[k][1] - XR[k][0]), 48 + random() % 144);
-                        ex_t[k] = 0; step = 0; sfxBoom();
-                    }
-                    SPR_setFrame(ex[k], EXSEQ[step]);
-                }
-            SPR_update(); frameEnd();
-        }
-    }
-    bgScroll(0);
-    // puntos: vida restante + PUNTOS_BOSS (50)
-    score += 50 + hp; if (score > hiScore) hiScore = score;
-    endScreen();
-}
+bool gameOver = FALSE;      // la partida ha terminado (muerte o final): el bucle principal vuelve al titulo
 
 // sitio libre donde dejar al heroe tras saltar de pantalla (depuracion): prueba varias columnas y cae hasta el primer suelo
 static void warpSpawn(s16* px, s16* py)
@@ -683,7 +413,7 @@ static void resetGame(void)
     longShot = FALSE;
 #endif
     score = 0;
-    bossOn = FALSE; bossDying = FALSE; bossHp = 30; bossFlashT = 0; shakeT = 0;
+    bossReset(); shakeT = 0;
     god = FALSE;
     soundStop();
     gameOver = FALSE;
@@ -720,7 +450,7 @@ int main(bool hardReset)
 #endif
     resetGame();
     songPlay(&song_ingame);
-    PAL_setPalette(PAL2, hero.palette->data, DMA);
+    palSafe(32, hero.palette->data, 16);
     hudInit();
     loadScreen(18);     // PANTALLA_INICIO del original
 #ifdef TEST_LOADTIME
@@ -751,10 +481,10 @@ int main(bool hardReset)
    #endif
   #endif
   #ifdef TEST_BOMB
-    for (u8 k = 0; k < MAX_ENEMIES; k++) if (enemies[k].alive && enemies[k].type == EN_BOMBONA) killEnemy(&enemies[k]);     // prueba: destruye la bombona (abre la puerta)
+    enemiesKill(EN_BOMBONA);     // prueba: destruye la bombona (abre la puerta)
   #endif
   #ifdef TEST_FEET
-    for (u8 k = 0; k < MAX_ENEMIES; k++) if (enemies[k].alive && enemies[k].type == EN_PULPO) killEnemy(&enemies[k]);
+    enemiesKill(EN_PULPO);
   #endif
   #ifdef TEST_JUMPSTART
     jumping = TRUE; jumpIdx = 0;
@@ -770,10 +500,10 @@ int main(bool hardReset)
     Sprite* heroEx = NULL;
     u8 recoil = 0;
 
-    Sprite* spr = SPR_addSprite(sprDef(&hero), x, y, TILE_ATTR(sprPal, TRUE, FALSE, FALSE));
+    Sprite* spr = SPR_addSprite(&hero, x, y, TILE_ATTR(sprPal, TRUE, FALSE, FALSE));
     SPR_setAutoAnimation(spr, FALSE);
     // retrato del heroe en el panel izquierdo (original: DSPR_PROTA_DISPARO_V en x=3 bytes, y=8)
-    Sprite* portrait = SPR_addSprite(sprDef(&hero), 12, 16, TILE_ATTR(PAL2, TRUE, FALSE, FALSE));
+    Sprite* portrait = SPR_addSprite(&hero, 12, 16, TILE_ATTR(PAL2, TRUE, FALSE, FALSE));
     SPR_setAutoAnimation(portrait, FALSE); SPR_setAnim(portrait, 1); SPR_setFrame(portrait, 3);
     gHeroSpr = spr; gPortrait = portrait;
     SPR_update(); fadeIn();                  // MODO MD: la partida aparece con un fundido
@@ -974,22 +704,9 @@ int main(bool hardReset)
                     b->x += sx; if (st < ay) b->y += sy;
                     if (b->y + 4 < PLAY_TOP) { done = TRUE; break; }          // por arriba siempre explota (original)
                     if (solidAt(b->x + 4, b->y + 4)) { done = TRUE; break; }
-                    if (bossOn && !bossDying && curN == 41 && b->x + 4 >= 152 && b->x + 4 <= 168 && b->y + 4 >= 105 && b->y + 4 <= 120)   // cuadro centrado en el ojo (x 160); subido y recortado por abajo: la base queda justo bajo el punto amarillo
-                    {
-                        done = TRUE;
-                        if (--bossHp == 0) bossDying = TRUE; else { bossFlashPal(TRUE); bossFlashT = 4; fxPlay(FX_IMP_ART_CERRADO); }      // EFECTO_FLASH + FX_imp_art_cerrado
-                        break;
-                    }
-                    for (u8 k = 0; k < MAX_ENEMIES; k++)
-                    {
-                        Enemy* e = &enemies[k];
-                        if (hitEnemy(e, b->x + 4, b->y + 4))
-                        {
-                            done = TRUE;
-                            if (enemyHit(e)) hudDirty = TRUE;
-                            break;
-                        }
-                    }
+                    if (bossShot(b->x + 4, b->y + 4)) { done = TRUE; break; }          // el ojo del jefe (boss.c)
+                    u8 hit = enemiesShot(b->x + 4, b->y + 4);                       // enemigos (enemies.c): 1 tocado, 2 muerto (puntos)
+                    if (hit) { done = TRUE; if (hit == 2) hudDirty = TRUE; }
                 }
                 if (!done && !longShot && ++b->t >= (b->vy ? (b->vx ? SHOT_SHORT_DIAG : SHOT_SHORT_VERT) : SHOT_SHORT)) done = TRUE;   // fin del disparo corto
                 if (done) { b->st = 2; b->t = 0; SPR_setFrame(b->spr, 1); }
@@ -1069,253 +786,9 @@ int main(bool hardReset)
 
         // --- enemigos (patrulla) y contacto con el heroe ---
         if (invuln) invuln--;
-        bool hurt = deadTouch;
         s8 shotDir = 0;                      // direccion en x de la bala enemiga que le ha dado (0 = no ha sido una bala)
-        for (u8 k = 0; k < MAX_ENEMIES; k++)
-        {
-            Enemy* e = &enemies[k];
-            if (e->alive)
-            {
-                if (e->fl && --e->fl == 0) enFlash(e, FALSE);                 // fin del destello
-                // El original mueve 4 px cada (cad+1) pasos de 2 frames: 2/(cad+1) px por frame. 'stepTick' = un paso del sprite (cad+1 pasos)
-                bool stepTick = FALSE;
-                if (++e->tm >= (e->cad + (e->type == EN_BABOSA ? 2 : 1)) * 2) { e->tm = 0; stepTick = TRUE; }
-                if (e->type == EN_BABOSA)
-                {
-                    // la babosa avanza a saltos de 4 px como el original (6 y 8 se veian artificiales) con cada cambio de fotograma de su animacion, no a 1 px suave:
-                    // un salto cada (cad+2)*2 fotogramas (algo mas lenta que el original, a peticion)
-                    if (stepTick)
-                        for (u8 q = 0; q < 4; q++)
-                        {
-                            s16 nx = e->x + e->dir;
-                            s16 edge = (e->dir > 0) ? nx + e->w : nx - 1;
-                            if (nx < e->min || nx > e->max || solidCol(edge, e->y, e->y + e->h - 1)) { e->dir = -e->dir; break; }
-                            e->x = nx;
-                        }
-                }
-                else if (e->type <= EN_ALMEJA_D || (e->type == EN_PULPO && e->ph == 0))
-                {
-                    e->acc += 512 / (e->cad + 1);
-                    while (e->acc >= 256)
-                    {
-                        e->acc -= 256;
-                        if (e->vert)
-                        {
-                            s16 ny = e->y + e->dir;
-                            if (ny < e->min || ny > e->max) e->dir = -e->dir; else e->y = ny;
-                        }
-                        else
-                        {
-                            s16 nx = e->x + e->dir;
-                            s16 edge = (e->dir > 0) ? nx + e->w : nx - 1;
-                            // el pulpo cambia de sentido si el paso siguiente choca con el heroe (colision_SPRITE0 en Update_Pulpo_Px)
-                            bool heroHit = e->type == EN_PULPO && !dead && nx + e->w - 1 >= x + HB_L && nx <= x + HB_R && e->y + e->h > y && e->y < y + HB_H;
-                            if (nx < e->min || nx > e->max || heroHit || (e->type <= EN_RANA && solidCol(edge, e->y, e->y + e->h - 1))) e->dir = -e->dir;
-                            else e->x = nx;
-                        }
-                    }
-                }
-                if (e->type == EN_BABOSA)
-                {
-                    if (stepTick) { e->t ^= 1; enFrame(e, e->t); }
-                    SPR_setHFlip(e->spr, e->dir < 0);
-                }
-                else if (e->type == EN_RANA)
-                {
-                    static const u8 RANA_SEQ[4] = { 0, 1, 0, 2 };           // DSPR_RANA_CORRER
-                    if (stepTick)
-                    {
-                        e->t = (e->t + 1) & 3; enFrame(e, RANA_SEQ[e->t]);
-                        if (e->cd) e->cd--;
-                        if (!e->cd) { e->dir = -e->dir; e->cd = (e->dir > 0) ? rndRange(0, 100) : rndRange(25, 125); }   // giro al azar (CHECK_NIVEL)
-                    }
-                }
-                else if (e->type == EN_DISPARADOR)
-                {
-                    static const u8 DISP_SEQ[8] = { 0, 0, 1, 1, 2, 2, 3, 3 };       // DSPR_DISPARADOR
-                    if ((tick & 1) == 0)                                            // un paso del original = 2 frames
-                    {
-                        e->t = (e->t + 1) & 7; enFrame(e, DISP_SEQ[e->t]);
-                        if (e->cd) e->cd--;
-                        if (!e->cd)
-                        {
-                            EBullet* eb = ebNew(e->dir > 0 ? e->x + 20 : e->x - 8, e->y + 2);
-                            if (eb) { eb->vx = (s32)e->dir * EBSPEED_BY_DIFF[opt.diff]; e->cd = e->cad; fxPlay(FX_DISP_ARTEFACTO); }      // recta horizontal (2 px/frame; antes 3, demasiado rapido en consola)
-                            else e->cd = 1;                                                    // sin hueco libre: reintenta el paso siguiente
-                        }
-                    }
-                    SPR_setHFlip(e->spr, e->dir < 0);
-                }
-                else if (e->type == EN_RANAS)
-                {
-                    static const u8 FARR[29] = { 96,88,80,72,64,56,48,40,32,24,16,0,0,0,0,0,0,0,16,24,32,40,48,56,64,72,80,88,96 };
-                    static const s8 FDY[29]  = { -8,-8,-8,-8,-8,-8,-8,-8,-8,-8,-8,-4,-3,-1,0,0,1,3,4,8,8,8,8,8,8,8,8,8,8 };
-                    static const u8 LFR[10]  = { 3,1,2,2,3,3,1,1,2,2 };               // DSPR_RANA_ATERRIZA
-                    static const s8 LDY[10]  = { 8,-1,-1,0,1,1,0,0,0,0 };             // offset_rana_ATE
-                    static const u8 RANA_SEQ[4] = { 0, 1, 0, 2 };
-                    if (e->ph == 0)
-                    {
-                        if ((tick & 3) == 0)
-                        {
-                            e->t = (e->t + 1) & 3; enFrame(e, RANA_SEQ[e->t]);
-                            if (e->cd) e->cd--;
-                            if (!e->cd) { e->cd = e->cad; e->ph = 1; }
-                        }
-                    }
-                    else if (e->ph == 1)
-                    {
-                        if ((tick & 1) == 0)
-                        {
-                            u8 i = e->ji;
-                            e->y += FDY[i]; enFrame(e, i < 13 ? 2 : 3);
-                            i++;
-                            if (i >= 29 || FARR[i] > e->acc) { e->ph = 2; e->step = 0; } else e->ji = i;
-                        }
-                    }
-                    else if ((tick & 3) == 0)
-                    {
-                        e->y += LDY[e->step]; enFrame(e, LFR[e->step]);
-                        if (++e->step >= 10)
-                        {
-                            e->ph = 0; e->t = 0; enFrame(e, 0);
-                            e->ji = 0; for (u8 q = 0; q < 29; q++) if (FARR[q] == e->acc) { e->ji = q; break; }
-                        }
-                    }
-                }
-                else if (e->type == EN_PULPO)
-                {
-                    if (e->ph == 0 && stepTick) enFrame(e, (e->frm + 1) % 6);          // la cabeza anima al andar
-                    if ((tick & 1) == 0)                                                // un paso del original = 2 frames
-                    {
-                        e->step = (e->step + 1) % 6; SPR_setFrame(e->ft, e->step);      // los pies animan a 25 fps (ICAD=0)
-                        if (e->t)                                                       // variante que dispara
-                        {
-                            if (e->ph == 0) { if (e->cd) e->cd--; else { e->ph = 1; e->cd = 50; } }     // anda 100..150 pasos, luego se para 50
-                            else if (!e->cd) { e->ph = 0; e->cd = rndRange(100, 150); }
-                            else
-                            {
-                                if (e->cd == 25 && (e->dir > 0 ? e->x / 4 < 0x48 : e->x / 4 >= 3))     // limites de inicia_disparo_Malo
-                                    { if (ebAimed((x + 12 < e->x) ? e->x - 8 : e->x + 20, e->y + 8, x, y)) fxPlay(FX_DISP_BIOLOGICO); }
-                                e->cd--;
-                            }
-                        }
-                    }
-                }
-                else if (e->type == EN_PLANTA)
-                {
-                    static const u8 PSEQ[30] = { 0,1,2,3,3, 2,2,2,2,2,2,2,2,2,2, 2,2,2,2,2,2,2,2,2,2, 3,3,2,1,0 };      // DSPR_PLANTA_ABRE de H Data.asm: 5 + 20 + 5 pasos
-                    if ((tick & 1) == 0)
-                    {
-                        if (e->ph == 0)
-                        {
-                            if (e->cd) e->cd--;
-                            if (!e->cd) { e->ph = 1; e->step = 0; enFrame(e, PSEQ[0]); }
-                        }
-                        else
-                        {
-                            e->step++;
-                            if (e->step == 14)
-                            {
-                                if (ebFree() >= 2)
-                                {
-                                    EBullet* r = ebNew(e->x, e->y - 6);     if (r) { r->kind = 1; r->sgn = 1; fxPlay(FX_DISP_BIOLOGICO); }
-                                    EBullet* l = ebNew(e->x + 8, e->y - 6); if (l) { l->kind = 1; l->sgn = -1; }
-                                }
-                                else e->step = 13;                                  // sin balas libres: espera (SPR_A=13 del original)
-                            }
-                            if (e->step >= 30) { e->ph = 0; e->cd = rndRange(0, 75) + e->cad; enFrame(e, 0); }
-                            else enFrame(e, PSEQ[e->step]);
-                        }
-                    }
-                }
-                else if (e->type == EN_TORRETA)
-                {
-                    static const u8 TSEQ[53] = { 0,1,1,1,1,2,2,2,0,0,0, 1,1,1,2,2,2,0,1,2, 0,1,2,0,1,2,0,1,2, 0,1,2,0,1,2,0,0,1,1, 2,2,2,0,0,0,1,1,1,1, 2,2,2,2 };   // DSPR_TORRETA_GIRA
-                    if ((tick & 1) == 0)
-                    {
-                        if (e->ph == 0)
-                        {
-                            if (e->cd) e->cd--;
-                            if (!e->cd) { e->ph = 1; e->step = 0; enFrame(e, TSEQ[0]); }
-                        }
-                        else
-                        {
-                            e->step++;
-                            if (e->step == 25 && ebAimed(e->x + 4, e->y + 16, x, y)) fxPlay(FX_DISP_ARTEFACTO);
-                            if (e->step >= 52) { e->ph = 0; e->cd = rndRange(0, 50) + e->cad; enFrame(e, 0); }
-                            else enFrame(e, TSEQ[e->step]);
-                        }
-                    }
-                }
-                else
-                {
-                    static const u8 ABRIR[21]  = { 3,2,2,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 };   // DSPR_ALMEJA_ABRIR
-                    static const u8 CERRAR[21] = { 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,2,2,3,3 };   // DSPR_ALMEJA_CERRAR
-                    if (e->type == EN_ALMEJA)
-                    {
-                        if (e->ph == 0)
-                        {
-                            if ((tick & 1) == 0 && e->cd) e->cd--;
-                            if (!e->cd) { e->ph = 1; e->step = 0; enFrame(e, ABRIR[0]); }
-                        }
-                        else
-                        {
-                            if (e->ph == 2 && e->step == 0 && e->t == 0)          // el disparo sale al empezar a cerrarse
-                            {
-                                if (ebAimed((x + 12 < e->x) ? e->x - 8 : e->x + 20, e->y + 8, x, y)) { e->t = 1; fxPlay(FX_DISP_BIOLOGICO); }
-                            }
-                            if (stepTick)
-                            {
-                                if (e->step >= 20)
-                                {
-                                    if (e->ph == 1) { e->ph = 2; e->step = 0; e->t = 0; enFrame(e, CERRAR[0]); }
-                                    else { e->ph = 0; e->t = 0; e->cd = rndRange(125, 200); enFrame(e, 3); }
-                                }
-                                else { e->step++; enFrame(e, e->ph == 1 ? ABRIR[e->step] : CERRAR[e->step]); }
-                            }
-                        }
-                    }
-                }
-                SPR_setPosition(e->spr, e->x, e->y);
-                if (e->ft) SPR_setPosition(e->ft, e->x, e->y + 16);
-                // contacto
-                if (e->type != EN_BOMBONA && !invuln && !dead && x + HB_R >= e->x && x + HB_L <= e->x + e->w && y + HB_H > e->y && y + (crouch ? 8 : 0) < e->y + e->h) hurt = TRUE;
-            }
-            else if (e->ex)
-            {
-                if (e->type == EN_BOMBONA && e->exT == 16)                // al llegar la explosion al frame 3 se abre la puerta (Explosion_malo_y_puerta)
-                    for (u8 s = 0; s < cur->nSt; s++)
-                        if (cur->st[s].kind == 5 && cur->st[s].id == 8 && !(taken & (1UL << 8))) openDoor(&cur->st[s]);
-                if (--e->exT == 0) { SPR_releaseSprite(e->ex); e->ex = NULL; }
-                else SPR_setFrame(e->ex, EXSEQ[(28 - e->exT) / 4]);
-            }
-        }
-        // balas enemigas (linea recta hacia donde estaba el heroe al disparar)
-        for (u8 j = 0; j < MAX_EBULLETS; j++)
-        {
-            EBullet* eb = &ebullets[j];
-            if (!eb->on) continue;
-            bool gone;
-            if (eb->kind == 1)                                   // parabola de la planta (PATH_PARABOLA): un paso cada 2 frames, sin chocar con el escenario
-            {
-                static const s8 PDY[26] = { -4,-4,-3,-3,-2,-1,0,1,2,3,3,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4 };
-                static const u8 PDX[26] = { 1,1,1,1,1,1,1,1,1,1,1,1,0,1,0,0,1,0,0,0,1,0,0,0,0,1 };
-                if ((tick & 1) == 0)
-                {
-                    if (eb->pi < 26) { eb->x += PDX[eb->pi] * 4 * eb->sgn; eb->y += PDY[eb->pi]; eb->pi++; }
-                    else eb->y += 4;
-                }
-                gone = eb->x < -8 || eb->x > 320 || eb->y < PLAY_TOP || eb->y >= PLAY_BOTTOM - 8;
-            }
-            else
-            {
-                eb->fx += eb->vx; eb->fy += eb->vy; eb->x = eb->fx >> 8; eb->y = eb->fy >> 8;
-                gone = eb->x < -8 || eb->x > 320 || eb->y + 4 < PLAY_TOP || eb->y > PLAY_BOTTOM || solidAt(eb->x + 4, eb->y + 4);
-            }
-            if (!gone && !invuln && !dead && eb->x + 4 >= x + HB_L && eb->x + 4 <= x + HB_R && eb->y + 4 >= y + (crouch ? 8 : 0) && eb->y + 4 <= y + HB_H) { hurt = TRUE; gone = TRUE; shotDir = (eb->kind == 1) ? eb->sgn : (eb->vx > 0 ? 1 : eb->vx < 0 ? -1 : 0); if (!shotDir) shotDir = flip ? -1 : 1; }
-            if (gone) { SPR_releaseSprite(eb->spr); eb->on = FALSE; }
-            else SPR_setPosition(eb->spr, eb->x, eb->y);
-        }
+        bool hurt = enemiesUpdate(x, y, crouch, flip, dead, invuln, tick, &shotDir);       // enemies.c: patrulla, disparos y contacto
+        hurt = hurt || deadTouch;
         if (hurt && !invuln && !dead && !god)
         {
             invuln = INVULN_BY_DIFF[opt.diff];
@@ -1330,7 +803,7 @@ int main(bool hardReset)
                 dead = TRUE; deadT = 0; timing = FALSE;
                 SPR_setVisibility(spr, HIDDEN);
                 // original (explota_al_morir): el heroe se sustituye por la explosion grande (x+4, y+4)
-                heroEx = SPR_addSprite(sprDef(&explo2), x + 4, y + 4, TILE_ATTR(sprPal, TRUE, FALSE, FALSE)); fxPlay(FX_EXP_HEROE); fxPlay(FX_EXP_GRANDE);      // explosion del heroe: capa grave larga + la grande
+                heroEx = SPR_addSprite(&explo2, x + 4, y + 4, TILE_ATTR(sprPal, TRUE, FALSE, FALSE)); fxPlay(FX_EXP_HEROE); fxPlay(FX_EXP_GRANDE);      // explosion del heroe: capa grave larga + la grande
                 if (heroEx) SPR_setAutoAnimation(heroEx, FALSE);
             }
             // respingo del original (PATH_RESPINGO): salto corto hacia atras, sin control
@@ -1379,11 +852,7 @@ int main(bool hardReset)
 #ifdef TEST_INPUT
         { char b[24]; intToStr(x, b, 3); VDP_drawText(b, 1, 27); intToStr(y, b, 3); VDP_drawText(b, 6, 27); intToStr(hp, b, 1); VDP_drawText(b, 12, 27); intToStr(curN, b, 2); VDP_drawText(b, 16, 27); }
 #endif
-#ifdef TEST_BOSSHIT
-        { static u16 tf = 0; if (++tf % 90 == 0) { bossFlashPal(TRUE); bossFlashT = 4; } }       // prueba del destello del jefe
-#endif
-        if (bossFlashT && --bossFlashT == 0) bossFlashPal(FALSE);
-        if (bossDying) bossEnding(spr, hp);
+        bossUpdate(spr, hp);                                                    // jefe: destello y final (boss.c)
         if (gameOver) break;
         if (shakeT && !dead)                                                    // temblor corto al destruir un enemigo grande
         {

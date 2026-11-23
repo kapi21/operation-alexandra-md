@@ -32,11 +32,11 @@ extern Sprite* gHeroSpr;
 extern Sprite* gPortrait;
 
 // main.c
+void palSafe(u16 first, const u16* cols, u16 n);   // colores a la CRAM en el vblank (sin puntos en consola)
 void frameEnd(void);                 // fin de paso: vblank (50 pasos/s tambien en NTSC) + paletas
 void fadeOut(void);
 void fadeIn(void);
 void loadScreen(u8 n);
-const SpriteDefinition* sprDef(const SpriteDefinition* d);   // MODO MD: la version del sprite con el contorno suavizado
 void clearActors(void);
 bool mapSeen(u8 n);
 void hiSave(void);

@@ -23,7 +23,7 @@ void hudLabel(void)              // rotulo de la barra de vida en el idioma eleg
 
 void hudInit(void)
 {
-    PAL_setPalette(PAL3, hud_pal, DMA);
+    palSafe(48, hud_pal, 16);
     VDP_loadTileData((const u32*) hud_tiles, HUD_TILE_BASE, HUD_NTILES, DMA);
     for (u16 r = 0; r < HUD_ROWS; r++)
         for (u16 c = 0; c < HUD_COLS; c++) hudPut(hud_map[r * HUD_COLS + c], c, r + 1);   // fila original r -> fila MD r+1
