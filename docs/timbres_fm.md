@@ -1,8 +1,8 @@
 # Timbres FM (YM2612) - originales y afinados
 
-Afinados de oido en consola con el taller de timbres (`-DTEST_TITLE -DTEST_PATCH`) el 2026-11-23. Todos usan el algoritmo 4: OP1 modula a OP2 y OP3 a OP4 (OP2 y OP4 son las portadoras). Formato por operador: MUL, DT, TL, AR, D1R, D2R, SL, RR. Los valores originales siguen tambien en el historial de git (commit `3537f20`, `ports/md/src/sound.c`).
+Afinados de oido en consola el 2026-11-23. Todos usan el algoritmo 4: OP1 modula a OP2 y OP3 a OP4 (OP2 y OP4 son las portadoras). Formato por operador: MUL, DT, TL, AR, D1R, D2R, SL, RR. Los valores originales siguen tambien en el historial de git (commit `3537f20`, `ports/md/src/sound.c`).
 
-Las variantes del taller se calculan a partir del original: 1 = suave (FB-2, moduladores +8 de TL, OP4 +10), 2 = redondo (FB/2, +16 en moduladores y OP4), 3 = coro (FB-1, moduladores +4, OP4 = MUL de OP2 con DT 3).
+Las variantes probadas se calcularon a partir del original: 1 = suave (FB-2, moduladores +8 de TL, OP4 +10), 2 = redondo (FB/2, +16 en moduladores y OP4), 3 = coro (FB-1, moduladores +4, OP4 = MUL de OP2 con DT 3).
 
 | Parche | Uso | Original | Elegido |
 |---|---|---|---|

@@ -37,3 +37,6 @@ release/*.md
 
 release/*.zip
 release/msu-pack-*/
+
+# Paquete de codigo fuente original (referencia local, redundante)
+operation-alexandra/Operation_Alexandra__(CPCRetroDev2018)__SOURCEPACK.zip

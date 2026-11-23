@@ -3,7 +3,7 @@
 Revisado el 2026-11-23. Versión actual: **v1.2** (`release/operation-alexandra-md-v1.2.bin` + pack MSU-MD). El detalle técnico está en [HANDOFF.md](HANDOFF.md).
 
 ## Hecho y confirmado en consola
-Pantalla de carga e intro del original · título con BEST/LAST SCORE y "MD VERSION KAPITOSTES 2026" · 50 pantallas con su navegación · héroe, salto, disparo corto/largo en 3 direcciones · todos los enemigos (babosa, ranas, almejas, disparador, planta, torretas, pulpos, bombona) · objetos, puertas y sus cadenas (gasolina, válvula, bombona) · textos del protagonista · luz, nieve y rayo · tiles mortales · jefe y pantalla final · muerte y GAME OVER · pausa como el original · puntuación máxima en SRAM · música y efectos en FM · ritmo de 50 Hz en PAL y NTSC · cambio de pantalla rápido · textos en inglés, español y francés · menú del título, opciones guardadas en SRAM y créditos · presentación de personajes y rodillo final · modo desarrollador · MODO MD (fundidos, penumbra con sombra del VDP, nieve de copos en tres capas) · sonidos nuevos de disparo y puerta · enemigos `_IZQ` arrancando como el original · **mapa en la pausa** (C) · **informe de la misión** con mejor tiempo en SRAM · escenario oculto bajo el HUD.
+Pantalla de carga e intro del original · título con BEST/LAST SCORE y "MD VERSION KAPITOSTES 2026" · 50 pantallas con su navegación · héroe, salto, disparo corto/largo en 3 direcciones · todos los enemigos (babosa, ranas, almejas, disparador, planta, torretas, pulpos, bombona) · objetos, puertas y sus cadenas (gasolina, válvula, bombona) · textos del protagonista · luz, nieve y rayo · tiles mortales · jefe y pantalla final · muerte y GAME OVER · pausa como el original · puntuación máxima en SRAM · música y efectos en FM · ritmo de 50 Hz en PAL y NTSC · cambio de pantalla rápido · textos en inglés, español y francés · menú del título, opciones guardadas en SRAM y créditos · presentación de personajes y rodillo final · MODO MD (fundidos, penumbra con sombra del VDP, nieve de copos en tres capas) · sonidos nuevos de disparo y puerta · enemigos `_IZQ` arrancando como el original · **mapa en la pausa** (C) · **informe de la misión** con mejor tiempo en SRAM · escenario oculto bajo el HUD.
 
 ## Releases
 - **v1.2** (23-nov): música en calidad CD con MSU-MD (intro, menú y juego) y opción FUENTE MÚSICA CD / FM; sin MSU-MD igual que la v1.1. Probada en la Mega EverDrive Pro (la música del juego y la opción; menú e intro con CD sin probar al cerrar la release).
@@ -19,7 +19,7 @@ Pantalla de carga e intro del original · título con BEST/LAST SCORE y "MD VERS
 - Revisar las traducciones al francés con alguien nativo.
 - Mirar por qué la música suena aguda en MD.emu (opcional: en consola y en los demás emuladores va bien).
 - **Publicar**: pendiente de la respuesta de 4MHz al permiso (enviado el 22-nov).
-- ~~Afinar de oído los timbres FM~~: hecho el 23-nov con el taller de timbres (easter egg del título, ver HANDOFF). Pendiente de pasar a una release (v1.1) cuando haya algo más.
+- ~~Afinar de oído los timbres FM~~: hecho el 23-nov (publicado en la v1.1).
 
 ## 2. Decidido (22 y 23-nov)
 - La intro se queda en inglés (el texto está grabado como imagen).
