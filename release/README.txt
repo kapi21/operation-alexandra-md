@@ -12,6 +12,11 @@ Juego original (4MHz, CPCRetroDev 2018)
 
 Version Mega Drive: Kapitostes, 2026.
 
+Codigo de terceros del original: reproductor Arkos Tracker de Targhan (la musica sale de un
+port a Python de su reproductor) y descompresor Exomizer 2 (Metalbrain, optimizado por Antonio
+Villena y Urusergi; algoritmo de Magnus Lind). La Tommy Gun es un guino de los autores a
+"Chicago's 30" (Topo Soft, 1988).
+
 
 ARCHIVO
   operation-alexandra-md-v1.1.bin  -  ROM de 768 KB con SRAM (guarda el record y las opciones).
@@ -70,6 +75,9 @@ ENGLISH
 Sega Mega Drive / Genesis port of "Operation Alexandra" (Amstrad CPC, 2018, by 4MHz),
 built from the authors' GPL v3 source code. Original game by JGNavarro (code),
 Azicuetano (graphics and design) and McKlain (music). Mega Drive version by Kapitostes, 2026.
+Third-party code in the original: Arkos Tracker player by Targhan (the music comes from a Python port of
+it) and Exomizer 2 decompressor (Metalbrain, optimized by Antonio Villena and Urusergi; algorithm by
+Magnus Lind). The Tommy Gun is a nod to "Chicago's 30" (Topo Soft, 1988).
 
 Controls: A fire, B jump (also Up, optional), Down crouch, START pause, C in pause = map. Fire/jump can be
 swapped in the options. Options: language (EN/ES/FR), music and sound volume, difficulty,

@@ -64,6 +64,8 @@ T = {
     "C_GFX": ("GFX AND DESIGN", "GRAFICOS Y DISEÑO", "GRAPHISMES", 18),
     "C_SOUND": ("MUSIC AND FX", "MUSICA Y EFECTOS", "MUSIQUE ET SONS", 18),
     "C_TESTING": ("TESTING", "PRUEBAS", "TESTS", 14),
+    "C_PLAYER": ("MUSIC PLAYER", "REPRODUCTOR MUSICAL", "LECTEUR MUSICAL", 30),     # solo en el rodillo final
+    "C_HOMAGE": ("TOMMY GUN: HOMAGE TO", "TOMMY GUN: HOMENAJE A", "TOMMY GUN: HOMMAGE À", 30),
     "C_MD": ("MEGA DRIVE VERSION", "VERSION MEGA DRIVE", "VERSION MEGA DRIVE", 30),
     "C_THANKS": ("THANKS FOR PLAYING!", "GRACIAS POR JUGAR!", "MERCI D'AVOIR JOUÉ!", 30),
     # presentacion de personajes antes de los creditos finales (el heroe se llama asi en el manual; los enemigos no tienen

@@ -226,6 +226,8 @@ static const RollLine ROLL[] = {
     RL_T(T_C_GFX, C_PURPLE), RL_S("AZICUETANO", C_RED1), RL_GAP,
     RL_T(T_C_SOUND, C_PURPLE), RL_S("MCKLAIN", C_RED1), RL_GAP,
     RL_T(T_C_TESTING, C_PURPLE), RL_S("BLACKMORES", C_RED1), RL_S("JGONZA", C_RED1), RL_S("METR81", C_RED1), RL_S("POMEZ666", C_RED1), RL_GAP,
+    RL_T(T_C_PLAYER, C_PURPLE), RL_S("ARKOS TRACKER - TARGHAN", C_RED1), RL_GAP,         // terceros del original (solo en el rodillo final)
+    RL_T(T_C_HOMAGE, C_PURPLE), RL_S("CHICAGO'S 30 - TOPO SOFT 1988", C_RED1), RL_GAP,
     RL_S("COPYRIGHT 2018 4MHZ", C_PURPLE), RL_GAP, RL_GAP, RL_GAP,
     RL_T(T_C_MD, C_GREEN), RL_S("KAPITOSTES 2026", C_RED2),
     RL_GAP, RL_GAP, RL_GAP, RL_GAP, RL_GAP, RL_GAP, RL_GAP, RL_GAP,       // 15 lineas en blanco: cuando el agradecimiento llega al centro,
