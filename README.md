@@ -1,4 +1,4 @@
-# Operation Alexandra — remake para Mega Drive
+# Operation Alexandra MD — remake para Mega Drive
 
 <p align="center"><img src="docs/cover.jpg" alt="Operation Alexandra: póster con la portada oficial y capturas del juego" width="420"></p>
 
@@ -41,3 +41,4 @@ Código de terceros que usa el original y que se mantiene aquí: reproductor de 
 Curiosidad del original: la Tommy Gun que se recoge en la pantalla 10 es un guiño de los autores a *Chicago's 30* (Topo Soft, 1988), cuyo protagonista lleva la misma metralleta Thompson.
 
 Licencia: **GPL v3**, como el original.
+
