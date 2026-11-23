@@ -40,3 +40,19 @@ release/msu-pack-*/
 
 # Paquete de codigo fuente original (referencia local, redundante)
 operation-alexandra/Operation_Alexandra__(CPCRetroDev2018)__SOURCEPACK.zip
+
+# Desarrollo local (no va al repositorio: herramientas, notas y capturas de trabajo)
+/_desarrollo/
+/HANDOFF.md
+/ROADMAP.md
+/*.code-workspace
+/archive/README.md
+/tools/*
+!/tools/fix_rom_header.py
+/everdrive/
+/docs/*
+!/docs/cover.jpg
+!/docs/screenshot_carga.png
+!/docs/screenshot_titulo.png
+/operation-alexandra/gesture-to-chicagos30/
+/mapa operation alexandra.jpg
