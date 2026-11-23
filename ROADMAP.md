@@ -18,7 +18,7 @@ Pantalla de carga e intro del original · título con BEST/LAST SCORE y "MD VERS
 - **Cartucho físico**: ROM de 768 KB + SRAM en placa reproducible, con carátula y manual a partir del original.
 - Revisar las traducciones al francés con alguien nativo.
 - Mirar por qué la música suena aguda en MD.emu (opcional: en consola y en los demás emuladores va bien).
-- **Publicar**: pendiente de la respuesta de 4MHz al permiso (enviado el 22-nov).
+- **Publicar**: pendiente de la respuesta de 4MHz al permiso (enviado el 22-nov; sin respuesta el 23-nov). 4MHz prepara su OA EX para NES (Kickstarter, lanzamiento previsto en Q1 2027); aclarar antes la licencia del original y de la música.
 - ~~Afinar de oído los timbres FM~~: hecho el 23-nov (publicado en la v1.1).
 
 ## 2. Decidido (22 y 23-nov)
