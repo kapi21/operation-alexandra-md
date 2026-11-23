@@ -27,7 +27,6 @@ Los datos de `ports/md/src/*_data.c` ya vienen generados a partir del juego orig
 ```
 operation-alexandra/   juego original: código ASM, gráficos, música, disco y documentos
 ports/md/              remake de Mega Drive (SGDK)
-archive/               cartucho .cpr original (referencia)
 ```
 
 ## Créditos
