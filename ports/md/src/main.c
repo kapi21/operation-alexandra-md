@@ -1392,7 +1392,7 @@ int main(bool hardReset)
         }
         lightUpdate();
         flakesUpdate();
-        skyUpdate(x);
+        skyUpdate();
         SPR_update();
         frameEnd();
         if (gameOver) break;

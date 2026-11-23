@@ -71,20 +71,18 @@ void flakesUpdate(void)
 
 // ---------------- MODO MD: cielo con parallax en las pantallas de nieve ----------------
 // El cielo negro del MODO MD lleva montanas nevadas al fondo y nubes (tools/export_md_sky.py, colores en los indices 2-13 de PAL1, que ahi
-// solo usa el cielo). El plano B pasa a desplazarse por filas de 8 px (HSCROLL_TILE): cada banda se mueve distinto segun donde esta el heroe
-// (como si la camara le siguiera: lo lejano se mueve menos) y las nubes ademas con el viento. El escenario no se mueve. Los temblores del
+// solo usa el cielo). El plano B pasa a desplazarse por filas de 8 px (HSCROLL_TILE): las montanas quedan fijas y las nubes van con el viento
+// de izquierda a derecha, las cercanas mas deprisa que las lejanas (el heroe no las mueve). El escenario no se mueve. Los temblores del
 // fondo van por bgScroll, que suma el temblor a todas las filas.
 #define SKY_TILE_BASE (BG_TILE_BASE + 160 + MAP_NTILES)       // despues del mapa de la pausa (y antes de los tiles de sprites)
 static bool skyOn = FALSE;
 static u8 skyLayer[28];                                       // capa de cada fila del plano B: 0 nada, 1 montanas, 2 nubes lejanas, 3 nubes cercanas
 static u16 skyT = 0;
-static s16 skyHero = 160;
 s16 bgShakeX = 0;
 static void skyApply(void)
 {
     static s16 v[28];                                                   // estatico: la DMA del vblank lo lee despues
-    s16 cam = skyHero - 160;
-    const s16 off[4] = { 0, -cam / 16, -cam / 10 - (s16) (skyT >> 4), -cam / 6 - (s16) (skyT >> 3) };
+    const s16 off[4] = { 0, 0, (s16) (skyT >> 4), (s16) (skyT >> 3) };      // nada, montanas fijas, nubes lejanas (~3 px/s), cercanas (~6 px/s)
     for (u8 r = 0; r < 28; r++) v[r] = off[skyLayer[r]] + bgShakeX;
     VDP_setHorizontalScrollTile(BG_B, 0, v, 28, DMA_QUEUE);
 }
@@ -161,10 +159,10 @@ void skyStop(void)
     VDP_setScrollingMode(HSCROLL_PLANE, VSCROLL_PLANE);
     VDP_setHorizontalScroll(BG_A, 0); VDP_setHorizontalScroll(BG_B, bgShakeX);
 }
-void skyUpdate(s16 heroX)
+void skyUpdate(void)
 {
     if (!skyOn) return;
-    skyT++; skyHero += (heroX - skyHero) / 8;                                  // la camara sigue al heroe con suavidad
+    skyT++;
     skyApply();
 }
 void bgScroll(s16 v)                    // desplazamiento horizontal del fondo (temblores): con el cielo, en todas las filas

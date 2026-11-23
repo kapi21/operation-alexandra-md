@@ -37,7 +37,7 @@ void flakesStop(void);
 void flakesUpdate(void);
 bool skyStart(void);                 // montanas y nubes con parallax; FALSE si el cielo no da para ello
 void skyStop(void);
-void skyUpdate(s16 heroX);
+void skyUpdate(void);                // nubes con el viento
 void bgScroll(s16 v);                // desplazamiento horizontal del fondo (temblores)
 extern s16 bgShakeX;
 
