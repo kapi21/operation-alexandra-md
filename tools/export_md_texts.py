@@ -106,6 +106,7 @@ T = {
     "O_SURE": ("ARE YOU SURE?", "SEGURO?", "VRAIMENT?", 18),
     "O_YES": ("YES", "SI", "OUI", 6),
     "O_NO": ("NO", "NO", "NON", 6),
+    "HEALTH": ("HEALTH", "SALUD", "SANTÉ", 6),          # rotulo de la barra de vida del HUD (6 casillas)
     "DEVMODE": ("DEVELOPER MODE", "MODO DESARROLLADOR", "MODE DÉVELOPPEUR", 20),
 }
 

@@ -3,7 +3,7 @@
 #include <genesis.h>
 // Generado por tools/export_md_texts.py
 #define NUM_LANGS 3
-#define NUM_TEXTS 88
+#define NUM_TEXTS 89
 enum { LANG_EN, LANG_ES, LANG_FR };
 enum {
     T_TEXTO1 = 0,   // 3 lineas
@@ -75,7 +75,8 @@ enum {
     T_O_SURE = 84,
     T_O_YES = 85,
     T_O_NO = 86,
-    T_DEVMODE = 87,
+    T_HEALTH = 87,
+    T_DEVMODE = 88,
 };
 extern const char* const texts[NUM_LANGS][NUM_TEXTS];
 #endif

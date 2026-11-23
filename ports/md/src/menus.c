@@ -539,12 +539,17 @@ static u8 menuCol(void)
     for (u8 i = 0; i < 3; i++) if (strlen(TX(MENU_ITEMS[i])) > w) w = strlen(TX(MENU_ITEMS[i]));
     return (40 - w) / 2 + 1;
 }
+static void titleMenu(u8 sel)               // solo las 3 opciones: sin borrar nada, no parpadea (en espanol, con los textos mas largos, redibujar todo se salia del VBlank)
+{
+    u8 col = menuCol();
+    for (u8 i = 0; i < 3; i++) menuItem(TX(MENU_ITEMS[i]), col, 11 + 2 * i, i == sel);
+}
 static void titleDraw(u8 sel)
 {
     for (u8 r = 6; r < 28; r++) titleRow(r);
     titleText(TX(T_BEST), 22 - strlen(TX(T_BEST)), 7, C_GREEN);  titleNumber(hiScore, 23, 7, C_GREEN);
     titleText(TX(T_LAST), 22 - strlen(TX(T_LAST)), 8, C_RED1);   titleNumber(score, 23, 8, C_RED1);
-    for (u8 i = 0; i < 3; i++) menuItem(TX(MENU_ITEMS[i]), menuCol(), 11 + 2 * i, i == sel);
+    titleMenu(sel);
     titleCenter("MD VERSION KAPITOSTES 2026 V" GAME_VERSION, 19, C_RED2);
     titleText("COPYRIGHT 2018", 10, 21, C_PURPLE);
     if (devMode) titleCenter(TX(T_DEVMODE), 24, C_GREEN);
@@ -616,7 +621,7 @@ void titleScreen(void)
         u8 old = sel;
         if (e & BUTTON_UP) sel = sel ? sel - 1 : 2;
         if (e & BUTTON_DOWN) sel = (sel + 1) % 3;
-        if (sel != old) { fxPlay(FX_MENU_OPCION); titleDraw(sel); continue; }
+        if (sel != old) { fxPlay(FX_MENU_OPCION); titleMenu(sel); continue; }
         if (!(e & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START))) continue;
         if (sel == 0) break;
         fxPlay(FX_MENU_ESC);

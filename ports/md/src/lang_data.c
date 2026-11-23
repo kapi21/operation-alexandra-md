@@ -89,6 +89,7 @@ const char* const texts[NUM_LANGS][NUM_TEXTS] = {
     "ARE YOU SURE?",
     "YES",
     "NO",
+    "HEALTH",
     "DEVELOPER MODE",
   },
   { // ES
@@ -179,6 +180,7 @@ const char* const texts[NUM_LANGS][NUM_TEXTS] = {
     "SEGURO?",
     "SI",
     "NO",
+    "SALUD",
     "MODO DESARROLLADOR",
   },
   { // FR
@@ -269,6 +271,7 @@ const char* const texts[NUM_LANGS][NUM_TEXTS] = {
     "VRAIMENT?",
     "OUI",
     "NON",
+    "SANTa",
     "MODE DaVELOPPEUR",
   },
 };

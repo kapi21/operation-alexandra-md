@@ -193,12 +193,20 @@ static void hudPut(u16 tile, u16 x, u16 y)
     VDP_setTileMapXY(BG_A, TILE_ATTR_FULL(PAL3, TRUE, FALSE, FALSE, HUD_TILE_BASE + tile), x, y);      // prioridad: no le afecta la sombra del MODO MD
 }
 
+static void hudLabel(void)              // rotulo de la barra de vida en el idioma elegido (HEALTH / SALUD / SANTE), con huecos hasta 6 casillas
+{
+    const char* t = TX(T_HEALTH); u8 i = 0;
+    for (; t[i] && i < 6; i++) hudPut(hud_font_pur[t[i] - 32], 5 + i, 2);
+    for (; i < 6; i++) hudPut(hud_font_pur[0], 5 + i, 2);
+}
+
 static void hudInit(void)
 {
     PAL_setPalette(PAL3, hud_pal, DMA);
     VDP_loadTileData((const u32*) hud_tiles, HUD_TILE_BASE, HUD_NTILES, DMA);
     for (u16 r = 0; r < HUD_ROWS; r++)
         for (u16 c = 0; c < HUD_COLS; c++) hudPut(hud_map[r * HUD_COLS + c], c, r + 1);   // fila original r -> fila MD r+1
+    hudLabel();
 }
 
 static void hudNumber(u32 v, const u16* digits, u16 row)
@@ -605,7 +613,7 @@ static void hudPanel(bool fill)         // fill: panel liso de texto; si no, res
     for (u8 r = 0; r < HUD_ROWS; r++)
         for (u8 c = 5; c <= 38; c++)
             hudPut(hud_map[r * HUD_COLS + (fill ? 2 : c)], c, r + 1);
-    if (!fill) { if (dbgScreen) dbgDraw(); if (god) godDraw(); }     // el marco original las borra: volver a pintar las marcas de depuracion
+    if (!fill) { hudLabel(); if (dbgScreen) dbgDraw(); if (god) godDraw(); }     // el marco original las borra: volver a pintar las marcas de depuracion
 }
 
 static void showText(u16 id)               // id = TEXTO(n): 3 lineas del idioma elegido
@@ -870,6 +878,7 @@ static void pauseClose(void)              // vuelve el HUD de juego (Pinta_HUD_J
 {
     for (u8 r = 0; r < HUD_ROWS; r++)
         for (u8 c = 0; c < HUD_COLS; c++) hudPut(hud_map[r * HUD_COLS + c], c, r + 1);
+    hudLabel();
     if (gPortrait) SPR_setVisibility(gPortrait, VISIBLE);
     if (dbgScreen) dbgDraw();
     if (god) godDraw();
