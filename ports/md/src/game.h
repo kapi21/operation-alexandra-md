@@ -5,7 +5,7 @@
 #include "lang_data.h"
 // Lo que comparten main.c (la partida) con menus.c (titulo, opciones, creditos, estadisticas) e intro.c
 
-#define GAME_VERSION "1.0"          // tambien en la cabecera (src/boot/rom_head.c) y en release/README.txt
+#define GAME_VERSION "1.1"          // tambien en la cabecera (src/boot/rom_head.c) y en release/README.txt
 
 // VRAM: HUD desde TILE_USER_INDEX, fondo de la pantalla detras, fuente del titulo 160 tiles mas alla (el mapa de la pausa la pisa)
 #define HUD_TILE_BASE   TILE_USER_INDEX

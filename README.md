@@ -1,5 +1,7 @@
 # Operation Alexandra — remake para Mega Drive
 
+<p align="center"><img src="docs/cover.jpg" alt="Operation Alexandra: póster con la portada oficial y capturas del juego" width="420"></p>
+
 Remake para **Sega Mega Drive** de *Operation Alexandra* (Amstrad CPC 64 KB, 2018), fiel al original en mecánica y datos y aprovechando el hardware de la MD (más colores, sonido FM). Se prueba en consola real con una Mega EverDrive Pro.
 
 - **[HANDOFF.md](HANDOFF.md)**: cómo está hecho, cómo compilar y probar.

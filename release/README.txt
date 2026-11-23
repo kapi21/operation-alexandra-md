@@ -1,4 +1,4 @@
-OPERATION ALEXANDRA - MEGA DRIVE VERSION  v1.0
+OPERATION ALEXANDRA - MEGA DRIVE VERSION  v1.1
 ==============================================
 
 Port para Sega Mega Drive / Genesis de "Operation Alexandra" (Amstrad CPC, 2018),
@@ -14,7 +14,7 @@ Version Mega Drive: Kapitostes, 2026.
 
 
 ARCHIVO
-  operation-alexandra-md-v1.0.bin  -  ROM de 768 KB con SRAM (guarda el record y las opciones).
+  operation-alexandra-md-v1.1.bin  -  ROM de 768 KB con SRAM (guarda el record y las opciones).
   Funciona en Mega Drive / Genesis PAL y NTSC (cartucho flash tipo EverDrive) y en emuladores.
   Probado en consola PAL y NTSC (Mega EverDrive Pro), Genesis Plus GX, Kega Fusion, PicoDrive
   y MD.emu (en este ultimo la musica suena mas aguda que en la consola).
@@ -52,6 +52,9 @@ QUE INCLUYE
 
 
 CAMBIOS
+  v1.1  Timbres de musica y efectos afinados de oido en consola (menos chillones). Taller de
+        timbres secreto en el titulo (izq izq der der arriba abajo arriba abajo B A) para
+        ajustarlos y guardarlos en la SRAM.
   v1.0  Mapa en la pausa, informe de la mision y mejor tiempo; arreglado el escenario que
         se veia detras del marcador en algunas pantallas.
   v0.9  Primera version publica.
