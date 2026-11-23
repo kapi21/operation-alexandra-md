@@ -8,7 +8,7 @@ Pantalla de carga e intro del original · título con BEST/LAST SCORE y "MD VERS
 ## Releases
 - **v1.4** (23-nov): MODO MD con cielo de montañas y nubes con parallax en las pantallas de nieve y contorno suavizado de los sprites; el cambio CD/FM se oye al momento y un RESET corta la pista del CD; código partido en módulos.
 - **v1.3** (23-nov): «MD» junto al logo en la pantalla de carga y en el título; HUD con SALUD / SANTÉ en español y francés; arreglado el parpadeo del menú del título en español.
-- **v1.2** (23-nov): música en calidad CD con MSU-MD (intro, menú y juego) y opción FUENTE MÚSICA CD / FM; sin MSU-MD igual que la v1.1. Probada en la Mega EverDrive Pro (la música del juego y la opción; menú e intro con CD sin probar al cerrar la release).
+- **v1.2** (23-nov): música en calidad CD con MSU-MD (intro, menú y juego) y opción FUENTE MÚSICA CD / FM; sin MSU-MD igual que la v1.1. Probada en la Mega EverDrive Pro: intro, menú (con su bucle) y juego en CD, y la opción (menú e intro confirmados el 23-nov, después de publicar).
 - **v1.1** (23-nov): timbres FM afinados de oído y créditos de terceros en el rodillo final.
 - **v1.0** (23-nov): mapa en la pausa, informe de la misión, arreglo del HUD. Probada en consola PAL y NTSC, Genesis Plus GX y Kega Fusion (perfecto), PicoDrive (bien) y MD.emu 1.5.58 (bien, pero la música suena más aguda; seguramente no imita el filtro de paso bajo de la consola, sin investigar).
 - **v0.9** (22-nov): primera release.
@@ -35,4 +35,4 @@ Pantalla de carga e intro del original · título con BEST/LAST SCORE y "MD VERS
 
 ## 4. Mejoras MD opcionales
 - Hecho (22-nov, opción MODO MD): fundidos, penumbra con el modo sombra y copos de nieve en dos capas.
-- Hecho (v1.4): contorno de los sprites suavizado a la resolución de la MD y cielo con parallax (montañas y nubes) en las pantallas de nieve. Pendiente de ver en consola. Otras ideas: parallax en más pantallas (no tienen cielo: haría falta dibujar fondos nuevos).
+- Hecho (v1.4): contorno de los sprites suavizado a la resolución de la MD y cielo con parallax (montañas y nubes) en las pantallas de nieve. Confirmado en consola el 23-nov (montañas fijas y nubes con el viento, por decisión del usuario). Otras ideas: parallax en más pantallas (no tienen cielo: haría falta dibujar fondos nuevos).
