@@ -6,30 +6,35 @@ _Última sesión: 2026-11-23 — **release v1.0** (mapa en la pausa, informe de 
 Remake de *Operation Alexandra* (Amstrad CPC 64 KB, 2018, GPL v3) para **Mega Drive** con SGDK 2.11: esencia del original y tecnología MD.
 El juego está completo y jugable de principio a fin, y el usuario lo ha probado en consola real (Mega Drive con Mega EverDrive Pro por USB):
 pantalla de carga e intro del original, título con BEST/LAST SCORE, 50 pantallas, todos los enemigos, objetos y puertas, efectos de luz, nieve y
-rayo, jefe, pantalla final, pausa como el original, puntuación máxima en SRAM y música/efectos en FM.
+rayo, jefe, pantalla final, pausa como el original, puntuación máxima en SRAM y música/efectos en FM. Extras MD: mapa en la pausa e informe de la misión. Versión actual: **v1.0**.
 
 - Repositorio: git en la raíz, rama `main`, remoto **privado** https://github.com/kapi21/operation-alexandra-md. Commit + `git push` cada vez que el usuario confirma una ROM en consola.
 - El experimento de port a Master System se quitó del repositorio (sigue en el historial, commit `cb3c1be`).
 
-## Hecho reciente (2026-11-22 — de remake jugable a release v0.9)
-- Proyecto en git y en GitHub privado; experimento de Master System fuera del repositorio; HANDOFF/ROADMAP/README reescritos.
-- Revisión de código: destello del jefe en el vblank, modo dios, 50 pasos/s también en NTSC, `loadScreen` 7× más rápido, código partido en `sound.c` e `intro.c`, NULL de sprites.
-- Del original: efecto del rayo (33+), pausa como `Pinta_HUD_Input_Fin`, pantalla de carga e intro sacadas del disco y emuladas (con paso de página como el original), planta de 30 pasos, pulpo que se gira al tocar al héroe, `FX_imp_disp_prota`, enemigos `_IZQ` arrancando al final de su recorrido.
-- Nuevo: idiomas EN/ES/FR (letras extra en la fuente), menú del título, opciones en SRAM, créditos, presentación de personajes y rodillo final, modo desarrollador (↑↑↓↓←→←→BA), MODO MD (fundidos, sombra del VDP, nieve de copos), disparo y puerta sintetizados (elegidos de oído).
-- **Release v0.9** (22-nov) y **v1.0** (23-nov): `release/operation-alexandra-md-v1.0.bin` (checksum 0xA5D7, 768 KB, serie `GM 00000000-10`; las ROM no van al repositorio) + `release/README.txt` con los cambios.
-- **Contacto con 4MHz** (2026-11-22): enviado mensaje por https://www.4mhz.es/contacto/ presentando el port y pidiendo permiso para publicarlo; a la espera de respuesta. No se habló de comercializarlo.
+## Hecho reciente (2026-11-23 — mapa, informe de la misión y release v1.0)
+- **Mapa en la pausa** (C): miniaturas generadas de las pantallas del juego (`tools/export_md_map.py`), solo las visitadas, marco amarillo en la actual. El JPG `mapa operation alexandra.jpg` ya no hace falta.
+- **Escenario detrás del HUD** en 18 pantallas (7, 11, 19, 22-25, 28, 30, 32, 38, 42-48): corregido (`loadScreen` borra las filas 0-5 del plano B).
+- **Informe de la misión** al ganar y al morir (tiempo, enemigos, objetos, zonas) y **mejor tiempo** en la SRAM.
+- Limpieza: modos de prueba documentados en `src/test.h` (fuera `TEST_DBG` y `TEST_WARPSEQ`); menús y pantallas fuera de la partida en `src/menus.c`, lo compartido en `src/game.h`.
+- Pruebas: consola PAL y NTSC, Genesis Plus GX y Kega Fusion perfectos; PicoDrive bien; MD.emu 1.5.58 bien pero con la música más aguda (probablemente no imita el filtro de paso bajo de la consola; sin investigar).
+- **Release v1.0**: `release/operation-alexandra-md-v1.0.bin` (checksum 0xA5D7, 768 KB, serie `GM 00000000-10`; las ROM no van al repositorio; la v0.9 sigue en `release/`) + `release/README.txt` con un apartado de cambios. Commits `fe4726a`..`bda24ba`.
+- `tools/capture_blastem.ps1`: captura solo la ventana de BlastEm (para revisar pruebas sin enseñar el escritorio).
+
+## Hecho anterior (2026-11-22 — de remake jugable a release v0.9)
+- Proyecto en git y GitHub privado; revisión de código (50 pasos/s en NTSC, `loadScreen` rápido, `sound.c`/`intro.c`); rayo, pausa, pantalla de carga e intro del original; idiomas EN/ES/FR, menú, opciones en SRAM, créditos, presentación de personajes y rodillo, modo desarrollador, MODO MD, sonidos de disparo y puerta sintetizados. Release v0.9.
+- **Contacto con 4MHz** (2026-11-22): enviado mensaje por https://www.4mhz.es/contacto/ presentando el port y pidiendo permiso para publicarlo; **a la espera de respuesta**. No se habló de comercializarlo.
 
 ## Compilar y probar
 - **Compilar siempre desde PowerShell**: `& .\ports\md\build.bat` (desde bash falla sin avisar por el espacio de la ruta). ROM: `ports/md/out/rom.bin`.
 - **Consola**: `ports\md\deploy.bat` compila y envía a la EverDrive (`megalink`, la consola encendida en el menú de la EverDrive y el USB conectado; si no, `boot timeout`).
-- **Versión y release**: `GAME_VERSION` en `main.c` (sale en el título y los créditos) + serie `GM 00000000-09` en `src/boot/rom_head.c`. `build.bat` llama a `tools/fix_rom_header.py` (fin de ROM = tamaño − 1 y checksum correcto; el de SGDK no cuadraba). Para publicar: copiar `out/rom.bin` a `release/operation-alexandra-md-vX.Y.bin` (las ROM no van al repositorio) y actualizar `release/README.txt`.
-- **Emulador**: `blastem\blastem.exe ports\md\out\rom.bin`. BlastEm no recibe teclas con otra ventana al frente: por eso los modos de prueba guiados. Capturar solo la ventana de BlastEm (nunca el escritorio).
+- **Versión y release**: `GAME_VERSION` en `src/game.h` (sale en el título y los créditos) + serie `GM 00000000-10` y texto `V1.0` en `src/boot/rom_head.c`. `build.bat` llama a `tools/fix_rom_header.py` (fin de ROM = tamaño − 1 y checksum correcto; el de SGDK no cuadraba). Para publicar: copiar `out/rom.bin` a `release/operation-alexandra-md-vX.Y.bin` (las ROM no van al repositorio) y actualizar `release/README.txt`.
+- **Emulador**: `blastem\blastem.exe ports\md\out\rom.bin`. BlastEm no recibe teclas con otra ventana al frente: por eso los modos de prueba guiados. Capturar solo la ventana de BlastEm (nunca el escritorio): `tools/capture_blastem.ps1`.
 - **Modos de prueba** (`build.bat "EXTRA_FLAGS=-D..."`; borrar antes `out/src/main.o`, `out/src/menus.o` y `out/src/*.d`): la lista completa y qué hace cada uno está en `src/test.h` (que también define `TEST_GAME` = build que va directo a la partida). Los más usados: `TEST_SCREEN=n TEST_X TEST_Y`, `TEST_INPUT` (+ `TEST_AIM`/`TEST_WALKR`/`TEST_PAUSE`/`TEST_FEET`), `TEST_BOSS`, `TEST_MAP`, `TEST_STATS`, `TEST_TITLE`. Quitados el 23-nov `TEST_DBG` y `TEST_WARPSEQ` (los cubre el modo desarrollador). Los builds de prueba se saltan la intro y el título.
 - Tras borrar o renombrar `.c`/`.h`, limpiar `out/src/*.d` o make falla con "No rule to make target".
 
 ## Controles
 A dispara; B (o arriba sin disparar) salta; abajo se agacha; en el suelo disparando: arriba = vertical, arriba + izq/der = diagonal (disparando en el suelo no anda, como el original).
-START = pausa (CONTINUE/EXIT). En las opciones se puede cambiar disparo/salto a B/A y quitar "arriba = saltar".
+START = pausa (CONTINUE/EXIT; **C** = mapa). En las opciones se puede cambiar disparo/salto a B/A y quitar "arriba = saltar".
 **Modo desarrollador**: en el título, ↑ ↑ ↓ ↓ ← → ← → B A (sale "DEVELOPER MODE"; otra vez lo quita). Solo con él: **C** = invulnerable (G en el HUD), **START + C** = número de pantalla, y con él visible **START + dirección** = saltar de pantalla (izq/der ±1, arriba/abajo ±10). Los builds de prueba lo traen activado.
 
 ## Cómo está hecho (`ports/md/`)
@@ -45,7 +50,7 @@ START = pausa (CONTINUE/EXIT). En las opciones se puede cambiar disparo/salto a 
 ## Generadores (`tools/`, Python 3.11 + numpy + Pillow + `z80`; ejecutar desde la raíz, sin argumentos)
 - `export_md_world.py` → `world_data.c/.h`: pantallas 0..50 (fondo sin suavizar, 2 paletas por kmeans, colisión ≥137 sólido / 132..136 mortal, navegación, enemigos, objetos, nieve, luz, rayo). Usa `stiles-new1.asm`, `build_map.py`, `build_map_md.py`, `export_md_bg.py` (solo `kmeans`, `md_word`, `SIGMA`, `NPAL`).
 - `build_sprites_md.py` (con `build_hero_md.py` y `build_enemies_md.py`) → `res/*.png` con la paleta compartida. `export_md_hud.py` → HUD (+ fuentes morada/rojo1/rojo2 y `docs/preview_hud.png`). `export_md_title.py` → fuentes del título. `export_md_light.py` → tabla de penumbra.
-- `export_md_sound.py` → `sound_data.c`: `arkos.py` (port a Python del reproductor Arkos Tracker 1 del original) ejecuta las canciones y los efectos a 50 Hz y convierte los registros del AY a FM (música: canales FM 1-3, 10 bytes/fotograma; efectos: FM 4-5, 4 bytes/fotograma; ruido en el PSG). Explosiones, disparo del héroe y puerta automática sintetizados (`BOOMS`, `synth_shot`, `synth_door`; la versión que usa el juego la eligen `CHOSEN_SHOT`/`CHOSEN_DOOR` y todas las variantes van al final de `fxs[]` para la prueba de sonido). El parche FM de cada efecto lo genera el exportador (`fxPatch` en `sound_data.c`). Timbres en `fmPatches` de `main.c`.
+- `export_md_sound.py` → `sound_data.c`: `arkos.py` (port a Python del reproductor Arkos Tracker 1 del original) ejecuta las canciones y los efectos a 50 Hz y convierte los registros del AY a FM (música: canales FM 1-3, 10 bytes/fotograma; efectos: FM 4-5, 4 bytes/fotograma; ruido en el PSG). Explosiones, disparo del héroe y puerta automática sintetizados (`BOOMS`, `synth_shot`, `synth_door`; la versión que usa el juego la eligen `CHOSEN_SHOT`/`CHOSEN_DOOR` y todas las variantes van al final de `fxs[]` para la prueba de sonido). El parche FM de cada efecto lo genera el exportador (`fxPatch` en `sound_data.c`). Timbres en `fmPatches` de `sound.c`.
 - `export_md_texts.py` → `lang_data.c`: todos los textos en inglés, español y francés (comprueba el ancho de cada línea).
 - `export_md_intro.py` → `intro_data.c`: lee el disco con `dsk_extract.py`, ejecuta la intro en un Z80 emulado (`cpc_intro_emu.py`, pinta con `cpc_render.py`) y la guarda como película. `z80dis.py` = desensamblador para investigar binarios. `extract_pdf.py` sacó el texto del manual y el making-of.
 

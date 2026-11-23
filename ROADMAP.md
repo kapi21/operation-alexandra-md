@@ -1,24 +1,30 @@
 # ROADMAP - Operation Alexandra (Mega Drive)
 
-Revisado el 2026-11-22. El detalle técnico está en [HANDOFF.md](HANDOFF.md).
+Revisado el 2026-11-23. Versión actual: **v1.0** (`release/operation-alexandra-md-v1.0.bin`). El detalle técnico está en [HANDOFF.md](HANDOFF.md).
 
 ## Hecho y confirmado en consola
-Pantalla de carga e intro del original · título con BEST/LAST SCORE y "MD VERSION KAPITOSTES 2026" · 50 pantallas con su navegación · héroe, salto, disparo corto/largo en 3 direcciones · todos los enemigos (babosa, ranas, almejas, disparador, planta, torretas, pulpos, bombona) · objetos, puertas y sus cadenas (gasolina, válvula, bombona) · textos del protagonista · luz, nieve y rayo · tiles mortales · jefe y pantalla final · muerte y GAME OVER · pausa como el original · puntuación máxima en SRAM · música y efectos en FM · ritmo de 50 Hz en PAL y NTSC · cambio de pantalla rápido · textos en inglés, español y francés · menú del título, opciones guardadas en SRAM y créditos · presentación de personajes y rodillo final · modo desarrollador · MODO MD (fundidos, penumbra con sombra del VDP, nieve de copos en tres capas) · sonidos nuevos de disparo y puerta · enemigos `_IZQ` arrancando como el original.
+Pantalla de carga e intro del original · título con BEST/LAST SCORE y "MD VERSION KAPITOSTES 2026" · 50 pantallas con su navegación · héroe, salto, disparo corto/largo en 3 direcciones · todos los enemigos (babosa, ranas, almejas, disparador, planta, torretas, pulpos, bombona) · objetos, puertas y sus cadenas (gasolina, válvula, bombona) · textos del protagonista · luz, nieve y rayo · tiles mortales · jefe y pantalla final · muerte y GAME OVER · pausa como el original · puntuación máxima en SRAM · música y efectos en FM · ritmo de 50 Hz en PAL y NTSC · cambio de pantalla rápido · textos en inglés, español y francés · menú del título, opciones guardadas en SRAM y créditos · presentación de personajes y rodillo final · modo desarrollador · MODO MD (fundidos, penumbra con sombra del VDP, nieve de copos en tres capas) · sonidos nuevos de disparo y puerta · enemigos `_IZQ` arrancando como el original · **mapa en la pausa** (C) · **informe de la misión** con mejor tiempo en SRAM · escenario oculto bajo el HUD.
 
-## Ideas para después (propuestas el 22-nov, por orden de interés)
-- **Mapa en la pausa**: hecho el 23-nov (C en la pausa; solo las pantallas visitadas; marco amarillo en la actual). Confirmado en consola. Luego, quizá: iconos de los objetos clave (lata, válvula, Tommy Gun).
-- **Estadísticas al final**: hecho el 23-nov (informe de la misión al ganar y al morir; mejor tiempo en la SRAM). Confirmado en consola.
+## Releases
+- **v1.0** (23-nov): mapa en la pausa, informe de la misión, arreglo del HUD. Probada en consola PAL y NTSC, Genesis Plus GX y Kega Fusion (perfecto), PicoDrive (bien) y MD.emu 1.5.58 (bien, pero la música suena más aguda; seguramente no imita el filtro de paso bajo de la consola, sin investigar).
+- **v0.9** (22-nov): primera release.
+
+## Ideas para después (por orden de interés)
+- **Iconos en el mapa** de los objetos clave (lata, válvula, Tommy Gun).
 - **Continuar** al morir desde la última pantalla manteniendo los objetos (quizá solo en fácil; el original es una vida).
-- **Versión release**: hechas v0.9 y v1.0 (cabecera, checksum, versión en el título, `release/README.txt`). Probado el 23-nov: consola PAL y NTSC perfecto; PicoDrive (RetroArch 1.22.2) bien; MD.emu 1.5.58 bien, pero la música suena muy aguda (en consola y PicoDrive no; seguramente el emulador no imita el filtro de paso bajo de la consola). Genesis Plus GX y Kega Fusion perfectos. **v1.0 sacada el 23-nov** (`release/operation-alexandra-md-v1.0.bin`).
 - **Versión MSU-MD** (preguntado el 22-nov): música en calidad CD con el Mega CD o una Mega EverDrive Pro, a partir de los MP3 oficiales del original (`operation-alexandra/music/`: intro, menú y juego). Integrar el driver MSU-MD (pistas con bucle), dejar la FM como alternativa si no hay CD (misma ROM) y quizá una opción "MÚSICA: FM / CD". Se distribuye como ROM + `.cue` + pistas de audio. Los efectos siguen en FM/PSG. La música es de McKlain: incluirlo en el permiso de 4MHz.
 - **Cartucho físico**: ROM de 768 KB + SRAM en placa reproducible, con carátula y manual a partir del original.
 - Revisar las traducciones al francés con alguien nativo.
+- Mirar por qué la música suena aguda en MD.emu (opcional: en consola y en los demás emuladores va bien).
+- **Publicar**: pendiente de la respuesta de 4MHz al permiso (enviado el 22-nov).
 - Afinar de oído los timbres FM con la prueba de sonido.
 
-## 2. Decidido (22-nov)
+## 2. Decidido (22 y 23-nov)
 - La intro se queda en inglés (el texto está grabado como imagen).
 - Sin música propia para el jefe ni el final (el original no la tiene).
 - Salidas por los bordes de todas las pantallas: revisadas por el usuario, correctas.
+- Mapa (23-nov): se abre con C dentro de la pausa (la pausa sigue como la del original) y las pantallas sin visitar no se ven.
+- Informe de la misión (23-nov): también al morir; el mejor tiempo solo cuenta al terminar el juego.
 
 ## 3. Ajustes pendientes
 - Limpieza: hecho el 23-nov (modos de prueba en `test.h`, fuera `TEST_DBG`/`TEST_WARPSEQ`; menús en `menus.c`). Se podría seguir partiendo `main.c` (enemigos, HUD/textos).
