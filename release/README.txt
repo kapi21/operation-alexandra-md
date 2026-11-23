@@ -1,4 +1,4 @@
-OPERATION ALEXANDRA - MEGA DRIVE VERSION  v1.2
+OPERATION ALEXANDRA - MEGA DRIVE VERSION  v1.3
 ==============================================
 
 Port para Sega Mega Drive / Genesis de "Operation Alexandra" (Amstrad CPC, 2018),
@@ -19,7 +19,7 @@ Villena y Urusergi; algoritmo de Magnus Lind). La Tommy Gun es un guino de los a
 
 
 ARCHIVO
-  operation-alexandra-md-v1.2.bin  -  ROM de 768 KB con SRAM (guarda el record y las opciones).
+  operation-alexandra-md-v1.3.bin  -  ROM de 768 KB con SRAM (guarda el record y las opciones).
   Funciona en Mega Drive / Genesis PAL y NTSC (cartucho flash tipo EverDrive) y en emuladores.
   Probado en consola PAL y NTSC (Mega EverDrive Pro), Genesis Plus GX, Kega Fusion, PicoDrive
   y MD.emu (en este ultimo la musica suena mas aguda que en la consola).
@@ -27,7 +27,7 @@ ARCHIVO
 
 
 MUSICA EN CALIDAD CD (MSU-MD)
-  operation-alexandra-md-v1.2-msu.zip contiene la misma ROM (.md), un .cue y tres WAV con la musica
+  operation-alexandra-md-v1.3-msu.zip contiene la misma ROM (.md), un .cue y tres WAV con la musica
   original de McKlain, para Mega EverDrive Pro, Mega SD y equipos con MSU-MD. Copia todo junto a la
   misma carpeta de la tarjeta SD y lanza el .md (el .cue debe llamarse igual que la ROM). En OPCIONES,
   "FUENTE MUSICA" elige CD o FM; sin MSU-MD o sin los WAV el juego suena en FM como siempre. Los
@@ -65,6 +65,8 @@ QUE INCLUYE
 
 
 CAMBIOS
+  v1.3  "MD" junto al logo en la pantalla de carga y en el titulo; en espanol y frances el
+        marcador dice SALUD / SANTE; arreglado un leve parpadeo del menu del titulo en espanol.
   v1.2  Version con musica en calidad CD (MSU-MD): intro, menu y juego a partir de la musica original;
         opcion FUENTE MUSICA (CD / FM) en las opciones. Sin MSU-MD, igual que la v1.1.
   v1.1  Timbres de musica y efectos afinados de oido en consola (menos chillones). Creditos
