@@ -8,6 +8,7 @@
 #include "intro.h"
 #include "game.h"
 #include "lang_data.h"
+#include "map_data.h"
 #define GAME_VERSION "0.9"          // tambien en la cabecera (src/boot/rom_head.c) y en release/README.txt
 #include "intro_data.h"
 
@@ -384,6 +385,7 @@ static bool ntsc = FALSE;
 static u8 ntscN = 0;
 
 static bool shOn = FALSE;
+static bool mapOn = FALSE;          // mapa de la pausa a la vista: frameEnd no toca la paleta (nieve, rayo, luz)
 static bool faded = FALSE, fadeBusy = FALSE;     // MODO MD: pantalla fundida a negro / fundido en marcha (los efectos de paleta esperan)
 static void shadowSet(bool on) { if (on != shOn) { VDP_setHilightShadow(on); shOn = on; } }
 void frameEnd(void)
@@ -392,7 +394,7 @@ void frameEnd(void)
     if (ntsc && ++ntscN >= 5) { ntscN = 0; SYS_doVBlankProcess(); }
     // Paletas: SIEMPRE en el vblank y por CPU justo despues del proceso de vblank (cambiarlas con el haz dibujando o encolarlas por DMA detras de los tiles de
     // sprites dejaba puntos de basura sobre el HUD en el parpadeo de la luz)
-    if (faded || fadeBusy) return;
+    if (faded || fadeBusy || mapOn) return;
     bool wrote = palPending;
     if (palPending)
     {
@@ -552,6 +554,11 @@ static void spawnEnemy(u8 i)
         enFrame(e, (e->type == EN_ALMEJA || e->type == EN_ALMEJA_D) ? 3 : 0);
 }
 
+// mapa de la pausa: pantallas visitadas en esta partida (bit n)
+static u8 visited[(NUM_SCREENS + 7) / 8];
+static void mapVisit(u8 n) { visited[n >> 3] |= 1 << (n & 7); }
+static bool mapSeen(u8 n) { return visited[n >> 3] & (1 << (n & 7)); }
+
 static void loadScreen(u8 n)
 {
     clearActors();
@@ -560,12 +567,14 @@ static void loadScreen(u8 n)
     if (gHeroSpr) SPR_setPalette(gHeroSpr, sprPal);
     VDP_setEnable(FALSE);
     cur = &screens[n]; curN = n; suppressed = 0;
+    mapVisit(n);
     PAL_setPalette(PAL0, cur->pal[0], CPU);
     PAL_setPalette(PAL1, cur->pal[1], CPU);
     // tiles por DMA desde la ROM (datos const: la DMA lee directamente de ahi) y el mapa fila a fila con autoincremento
     // (antes 1120 VDP_setTileMapXY sueltos: ~5,5 fotogramas por pantalla)
     VDP_loadTileData((const u32*) cur->tiles, BG_TILE_BASE, cur->ntiles, DMA);
     VDP_setTileMapDataRectEx(BG_B, cur->map, BG_TILE_BASE, 0, 0, 40, 28, 40, CPU);
+    if (n != 0 && n != 50) VDP_clearTileMapRect(BG_B, 0, 0, 40, 6);     // bajo el HUD: las 4 primeras filas del escenario las tapa el HUD en el original; aqui se verian por sus pixeles transparentes
     for (u8 i = 0; i < cur->nSt; i++)
         if (taken & (1UL << cur->st[i].id)) restoreStatic(&cur->st[i]);
     for (u8 i = 0; i < cur->nEn && i < MAX_ENEMIES; i++) spawnEnemy(i);
@@ -832,6 +841,7 @@ static void pauseDraw(u8 sel, bool full)
         for (u8 r = 0; r < HUD_ROWS; r++)
             for (u8 c = 2; c <= 37; c++) hudPut(hud_map[r * HUD_COLS + 2], c, r + 1);       // relleno (Pinta_Relleno_HUD x18 desde la col 2)
         pauseWord(TX(T_PAUSE), hud_font_pur, 11, 2);
+        pauseWord(TX(T_MAPHINT), hud_font_r1, 11, 4);
     }
     for (u8 c = 18; c < 30; c++) { hudPut(hud_map[1 * HUD_COLS + 2], c, 3); hudPut(hud_map[1 * HUD_COLS + 2], c, 4); }
     pauseWord(TX(T_CONTINUE), sel == 0 ? hud_font : hud_font_r1, 18, 3);
@@ -846,18 +856,86 @@ static void pauseClose(void)              // vuelve el HUD de juego (Pinta_HUD_J
     if (dbgScreen) dbgDraw();
     if (god) godDraw();
 }
+// ---------------- mapa (version MD: boton C en la pausa) ----------------
+// Las 49 pantallas en miniatura (32x16, tools/export_md_map.py) en el plano A sobre la zona de juego; las no visitadas no se ven.
+// Mientras dura: los sprites del juego ocultos (SPR_clear; vuelven con SPR_update), PAL0/PAL1 = paletas del mapa, sin modo sombra,
+// y los tiles del mapa ocupan la fuente del titulo (se recarga al cerrar). La pantalla actual lleva un marco amarillo que parpadea
+// (un sprite escrito directamente en la tabla de la VDP, sin pasar por el motor de sprites).
+#define MAP_TILE_BASE (BG_TILE_BASE + 160)
+#define MAP_ROW0 6                       // la zona de juego empieza en la fila 6 (y = 48)
+static u16 mapBuf[20 * 40];
+static u16 mapMark[4];
+static void mapMarker(bool on)
+{
+    u8 c = mapPos[curN][0], r = mapPos[curN][1];
+    mapMark[0] = on && c != 255 ? 128 + MAP_ROW0 * 8 + r * 16 : 0;
+    mapMark[1] = SPRITE_SIZE(4, 2) << 8;                     // enlace 0: unico sprite
+    mapMark[2] = TILE_ATTR_FULL(PAL0, TRUE, FALSE, FALSE, MAP_TILE_BASE + MAP_FRAME_TILE);
+    mapMark[3] = 128 + c * 32;
+    DMA_doDma(DMA_VRAM, mapMark, VDP_SPRITE_TABLE, 4, 2);
+}
+static void mapShow(void)
+{
+    u16 savePal[32]; PAL_getColors(0, savePal, 32);
+    bool sh = shOn;
+    SPR_clear();
+    for (u16 i = 0; i < 20 * 40; i++) mapBuf[i] = TILE_ATTR(PAL0, TRUE, FALSE, FALSE);         // tile 0 = negro liso
+    for (u8 n = 0; n < NUM_SCREENS; n++)
+    {
+        if (mapPos[n][0] == 255 || !mapSeen(n)) continue;
+        u16* d = &mapBuf[mapPos[n][1] * 2 * 40 + mapPos[n][0] * 4];
+        for (u8 k = 0; k < 8; k++) d[(k >> 2) * 40 + (k & 3)] = mapCell[n][k] | TILE_ATTR(0, TRUE, FALSE, FALSE);
+    }
+    frameEnd();
+    VDP_loadTileData((const u32*) map_tiles, MAP_TILE_BASE, MAP_NTILES, DMA);
+    VDP_setTileMapDataRectEx(BG_A, mapBuf, MAP_TILE_BASE, 0, MAP_ROW0, 40, 20, 40, CPU);
+    mapOn = TRUE;
+    frameEnd();
+    shadowSet(FALSE);
+    PAL_setColors(0, map_pal[0], 32, CPU);
+    fxPlay(FX_MENU_OPCION);
+    u16 prev = 0xFFFF; u8 t = 0;
+    for (;;)
+    {
+        frameEnd();
+        mapMarker(t < 20);                // justo tras el vblank
+        if (++t >= 32) t = 0;
+        u16 j = JOY_readJoypad(JOY_1), edge = j & ~prev; prev = j;
+#if defined(TEST_MAPCLOSE)
+        { static u16 tf = 0; if (++tf == 120) break; }        // prueba: el mapa se cierra solo (debe volver la pantalla de juego)
+#elif !defined(TEST_MAP)
+        if (edge & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START)) break;
+#endif
+    }
+    fxPlay(FX_MENU_OPCION);
+    while (JOY_readJoypad(JOY_1) & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START)) frameEnd();
+    mapMarker(FALSE);
+    VDP_clearTileMapRect(BG_A, 0, MAP_ROW0, 40, 20);
+    frameEnd();
+    PAL_setColors(0, savePal, 32, CPU);
+    shadowSet(sh);
+    mapOn = FALSE;
+    VDP_loadTileData((const u32*) title_tiles, MAP_TILE_BASE, TITLE_NTILES, DMA);     // la fuente del titulo (GAME OVER)
+    SPR_update();
+}
+
 static bool pauseMenu(void)         // TRUE = salir al titulo
 {
-    const u16 OK = BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START;
+    const u16 OK = BUTTON_A | BUTTON_B | BUTTON_START;
     u8 sel = 0; u16 prev = 0xFFFF;
     fxPlay(FX_MENU_ESC);
     pauseDraw(sel, TRUE);
     SPR_update();
+#ifdef TEST_MAP         // prueba del mapa: la base entera y media cueva visitadas, el mapa se queda abierto
+    for (u8 n = 1; n < NUM_SCREENS; n += (n < 33 ? 1 : 2)) mapVisit(n);
+    mapShow();
+#endif
     for (;;)
     {
         frameEnd();
         u16 j = JOY_readJoypad(JOY_1), edge = j & ~prev; prev = j;
         if (edge & (BUTTON_UP | BUTTON_DOWN)) { sel ^= 1; fxPlay(FX_MENU_OPCION); pauseDraw(sel, FALSE); }
+        if (edge & BUTTON_C) { mapShow(); prev = JOY_readJoypad(JOY_1); continue; }
         if (edge & BUTTON_START) { sel = 0; break; }          // ESC del original: siempre CONTINUE
         if (edge & OK) break;
     }
@@ -872,6 +950,7 @@ static bool pauseMenu(void)         // TRUE = salir al titulo
 static void resetGame(void)
 {
     taken = 0; suppressed = 0; carried = 0xFF;
+    memset(visited, 0, sizeof(visited));
 #ifdef TEST_LONGSHOT
     longShot = TRUE;
 #else
@@ -1433,7 +1512,7 @@ int main(bool hardReset)
             if (f >= 60 && f < 66) j |= BUTTON_START | ((f < 62) ? BUTTON_LEFT : 0);           // START + izq: -1
 #elif defined(TEST_WALKR)
             if (f >= 30) j |= BUTTON_RIGHT;
-#elif defined(TEST_PAUSE)
+#elif defined(TEST_PAUSE) || defined(TEST_MAP)
             if (f >= 30 && f < 34) j |= BUTTON_START;                      // abre la pausa (al soltar START)
             if (f >= 110 && f < 113) j |= BUTTON_DOWN;                     // baja a EXIT
 #elif defined(TEST_FEET)
