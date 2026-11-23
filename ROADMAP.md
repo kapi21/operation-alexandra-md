@@ -7,7 +7,7 @@ Pantalla de carga e intro del original · título con BEST/LAST SCORE y "MD VERS
 
 ## Ideas para después (propuestas el 22-nov, por orden de interés)
 - **Mapa en la pausa**: hecho el 23-nov (C en la pausa; solo las pantallas visitadas; marco amarillo en la actual). Confirmado en consola. Luego, quizá: iconos de los objetos clave (lata, válvula, Tommy Gun).
-- **Estadísticas al final**: tiempo de partida, enemigos eliminados y objetos encontrados; "mejor tiempo" en la SRAM.
+- **Estadísticas al final**: hecho el 23-nov (informe de la misión al ganar y al morir; mejor tiempo en la SRAM). Confirmado en consola.
 - **Continuar** al morir desde la última pantalla manteniendo los objetos (quizá solo en fácil; el original es una vida).
 - **Versión release**: hecho v0.9 (cabecera, checksum, versión en el título, `release/README.txt`). Falta probar en consola NTSC y en varios emuladores.
 - **Versión MSU-MD** (preguntado el 22-nov): música en calidad CD con el Mega CD o una Mega EverDrive Pro, a partir de los MP3 oficiales del original (`operation-alexandra/music/`: intro, menú y juego). Integrar el driver MSU-MD (pistas con bucle), dejar la FM como alternativa si no hay CD (misma ROM) y quizá una opción "MÚSICA: FM / CD". Se distribuye como ROM + `.cue` + pistas de audio. Los efectos siguen en FM/PSG. La música es de McKlain: incluirlo en el permiso de 4MHz.
@@ -21,7 +21,7 @@ Pantalla de carga e intro del original · título con BEST/LAST SCORE y "MD VERS
 - Salidas por los bordes de todas las pantallas: revisadas por el usuario, correctas.
 
 ## 3. Ajustes pendientes
-- Limpieza que queda: ordenar los modos `TEST_*` (varios los cubrirá el modo desarrollador); se podría seguir partiendo `main.c` (enemigos, HUD/textos).
+- Limpieza: hecho el 23-nov (modos de prueba en `test.h`, fuera `TEST_DBG`/`TEST_WARPSEQ`; menús en `menus.c`). Se podría seguir partiendo `main.c` (enemigos, HUD/textos).
 
 ## 4. Mejoras MD opcionales
 - Hecho (22-nov, opción MODO MD): fundidos, penumbra con el modo sombra y copos de nieve en dos capas.
