@@ -370,7 +370,9 @@ static void optionsScreen(void)
                 case OP_LANG: opt.lang = (opt.lang + NUM_LANGS + d) % NUM_LANGS; break;
                 case OP_MUSIC: if ((d > 0 && opt.music < 7) || (d < 0 && opt.music > 0)) opt.music += d; break;
                 case OP_SFX: if ((d > 0 && opt.sfx < 7) || (d < 0 && opt.sfx > 0)) opt.sfx += d; break;
-                case OP_SOURCE: if (msuOn) { opt.cd ^= 1; soundSource(opt.cd); } else d = 0; break;
+                case OP_SOURCE:                         // se oye el cambio al momento: la musica del menu vuelve a empezar desde la nueva fuente
+                    if (msuOn) { opt.cd ^= 1; soundSource(opt.cd); soundStop(); songPlay(&song_menu); songChanged = FALSE; musicOn = TRUE; } else d = 0;
+                    break;
                 case OP_DIFF: opt.diff = (opt.diff + 3 + d) % 3; break;
                 case OP_BUTTONS: opt.swap ^= 1; break;
                 case OP_UPJUMP: opt.upjump ^= 1; break;

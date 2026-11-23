@@ -107,6 +107,7 @@ void msuInit(void)
     for (u32 i = 0; i < 300000 && MCD_STAT == 1; i++) { }
     if (!msuReady()) return;
     msuOn = TRUE;
+    msuCmd(0x1300, FALSE, 0);                 // tras un RESET la pista anterior seguiria sonando en la pantalla de carga: parar
     msuCmd(0x1601, FALSE, 0);                 // NOSEEK: sin la espera de busqueda del CD (si no, el bucle tiene un hueco)
 }
 static volatile bool sCdMute = FALSE;           // musica FM muda pero la cancion sigue (en la intro, para los chasquidos del dialogo)
