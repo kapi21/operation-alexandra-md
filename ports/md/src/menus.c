@@ -408,6 +408,126 @@ static void optionsScreen(void)
 // ---------------- pantalla de titulo (original: PANTALLA_MENU, Ppal.asm inicio_menu + Pinta_texto_Menu) ----------------
 // Logo, BEST/LAST SCORE, menu START GAME / OPTIONS / CREDITS, version MD y copyright. Sin tocar el mando 30 s vuelve a ponerse la intro.
 // Arriba arriba abajo abajo izq der izq der B A activa/desactiva el modo desarrollador (invulnerable con C, numero y salto de pantalla).
+// ---------------- taller de timbres (easter egg del titulo; tambien -DTEST_PATCH para abrirlo directamente) ----------------
+// Codigo en el titulo: izq izq der der arriba abajo arriba abajo B A. D-pad: mover el cursor. A sube y B baja el valor (con C pulsado, de 5 en 5; se
+// repite al mantener). START toca la cancion o un efecto. Filas: SONG, PATCH (0-6: 0-2 efectos, 3-6 musica), FB y la tabla MUL DT TL AR D1R D2R SL RR
+// por operador, VARIANT (0 = como al entrar, 1-3 = variantes calculadas: suave, redondo, coro) y tres acciones (A): SAVE AND EXIT (guarda en la SRAM),
+// DEFAULT TIMBRES (vuelve a los de fabrica y borra lo guardado) y EXIT WITHOUT SAVING. Los operadores 2 y 4 son las portadoras: su TL lleva el volumen.
+static FmPatch labOrig[7];
+static u8 labSong = 1, labPat = 4, labVar = 0, labRow = 0, labCol = 0;
+static const u8 LAB_MAX[8] = { 15, 7, 127, 31, 31, 31, 15, 15 };
+static const char* const LAB_NAME[8] = { "MUL", "DT", "TL", "AR", "D1R", "D2R", "SL", "RR" };
+static const u8 LAB_FX[3] = { FX_SALTO, FX_EXP_GRANDE, FX_COGER_OBJETO };
+static u8 labGet(u8 prm, u8 o)
+{
+    const u8* q = fmPatches[labPat].op[o];
+    switch (prm) { case 0: return q[0] & 15; case 1: return (q[0] >> 4) & 7; case 2: return q[1] & 127; case 3: return q[2] & 31;
+                   case 4: return q[3] & 31; case 5: return q[4] & 31; case 6: return q[5] >> 4; default: return q[5] & 15; }
+}
+static void labPut(u8 prm, u8 o, u8 v)
+{
+    u8* q = fmPatches[labPat].op[o];
+    switch (prm) { case 0: q[0] = (q[0] & 0xF0) | v; break; case 1: q[0] = (q[0] & 15) | (v << 4); break; case 2: q[1] = v; break;
+                   case 3: q[2] = (q[2] & 0xE0) | v; break; case 4: q[3] = (q[3] & 0xE0) | v; break; case 5: q[4] = v; break;
+                   case 6: q[5] = (q[5] & 15) | (v << 4); break; default: q[5] = (q[5] & 0xF0) | v; break; }
+}
+static void labStep(u8 maxv, u8* v, s8 d) { s16 n = *v + d; *v = n < 0 ? 0 : n > maxv ? maxv : n; }
+static void labNum(u16 v, u8 col, u8 row, u8 color)
+{
+    char b[5]; u8 n = 0;
+    if (v >= 100) b[n++] = '0' + v / 100;
+    if (v >= 10) b[n++] = '0' + (v / 10) % 10;
+    b[n++] = '0' + v % 10; b[n] = 0;
+    VDP_clearTileMapRect(BG_A, col, row, 3, 1);
+    titleText(b, col, row, color);
+}
+static void labVariant(u8 k)         // original + transformacion: moduladores = operadores 1 y 3; segunda portadora = operador 4
+{
+    FmPatch* p = &fmPatches[labPat]; *p = labOrig[labPat];
+    u8 fb = (p->fbAlg >> 3) & 7;
+    if (k == 1) { fb = fb > 2 ? fb - 2 : 0; p->op[0][1] += 8; p->op[2][1] += 8; p->op[3][1] += 10; }
+    if (k == 2) { fb = fb / 2; p->op[0][1] += 16; p->op[2][1] += 16; p->op[3][1] += 16; }
+    if (k == 3) { fb = fb > 1 ? fb - 1 : 0; p->op[0][1] += 4; p->op[2][1] += 4; p->op[3][0] = 0x30 | (p->op[1][0] & 15); }
+    for (u8 o = 0; o < 4; o++) if (p->op[o][1] > 127) p->op[o][1] = 127;
+    p->fbAlg = (fb << 3) | (p->fbAlg & 7);
+}
+#define LAB_ROWS 15           // 0 SONG, 1 PATCH, 2 FB, 3-10 tabla, 11 VARIANT, 12 SAVE AND EXIT, 13 DEFAULT TIMBRES, 14 EXIT WITHOUT SAVING
+static const char* labMsg = NULL;
+static u8 labY(u8 r) { return r < 3 ? 7 + r : 8 + r; }      // fila de pantalla de cada fila del taller (hay un hueco para la cabecera OP1..OP4)
+static void labDraw(void)
+{
+    for (u8 r = 6; r < 28; r++) titleRow(r);
+    titleCenter("TONE LAB", 6, C_GREEN);
+    titleText("SONG", 4, 7, C_PURPLE);     labNum(labSong + 1, 14, 7, labRow == 0 ? C_RED2 : C_RED1);
+    titleText("PATCH", 4, 8, C_PURPLE);    labNum(labPat, 14, 8, labRow == 1 ? C_RED2 : C_RED1);
+    titleText("FB", 4, 9, C_PURPLE);       labNum((fmPatches[labPat].fbAlg >> 3) & 7, 14, 9, labRow == 2 ? C_RED2 : C_RED1);
+    for (u8 o = 0; o < 4; o++) { char h[4] = { 'O', 'P', '1' + o, 0 }; titleText(h, 14 + o * 5, 10, C_GREEN); }
+    for (u8 p = 0; p < 8; p++)
+    {
+        titleText(LAB_NAME[p], 4, 11 + p, C_PURPLE);
+        for (u8 o = 0; o < 4; o++) labNum(labGet(p, o), 14 + o * 5, 11 + p, (labRow == 3 + p && labCol == o) ? C_RED2 : C_RED1);
+    }
+    titleText("VARIANT", 4, 19, C_PURPLE); labNum(labVar, 14, 19, labRow == 11 ? C_RED2 : C_RED1);
+    titleText("SAVE AND EXIT", 4, 20, labRow == 12 ? C_RED2 : C_RED1);
+    titleText("DEFAULT TONES", 4, 21, labRow == 13 ? C_RED2 : C_RED1);
+    titleText("EXIT WITHOUT SAVING", 4, 22, labRow == 14 ? C_RED2 : C_RED1);
+    menuArrow(2, labY(labRow), TRUE);
+    if (labMsg) titleCenter(labMsg, 24, C_GREEN);
+    titleCenter("A RAISE  B LOWER  C X5  START PLAY", 27, C_PURPLE);
+}
+static void labPlay(void)
+{
+    soundStop();
+    if (labPat < 3) fxPlay(LAB_FX[labPat]); else songPlay(TEST_SONGS[labSong]);
+}
+static void labScreen(void)
+{
+    for (u8 i = 0; i < 7; i++) labOrig[i] = fmPatches[i];
+    labMsg = NULL; labRow = 0;
+    soundStop(); titleGfx(); songPlay(TEST_SONGS[labSong]);
+    labDraw(); fadeIn();
+    u16 prev = 0xFFFF, hold = 0;
+    for (;;)
+    {
+        frameEnd();
+        u16 j = JOY_readJoypad(JOY_1), e = j & ~prev; prev = j;
+        s8 d = 0;
+        if (j & (BUTTON_A | BUTTON_B)) { hold++; if ((e & (BUTTON_A | BUTTON_B)) || (hold > 20 && hold % 3 == 0)) d = (j & BUTTON_A) ? 1 : -1; } else hold = 0;
+        if (!e && !d) continue;
+        labMsg = NULL;
+        if (e & BUTTON_UP) labRow = labRow ? labRow - 1 : LAB_ROWS - 1;
+        if (e & BUTTON_DOWN) labRow = (labRow + 1) % LAB_ROWS;
+        if (e & BUTTON_LEFT) labCol = labCol ? labCol - 1 : 3;
+        if (e & BUTTON_RIGHT) labCol = (labCol + 1) % 4;
+        if (e & BUTTON_START) labPlay();
+        if (labRow >= 12)               // acciones: solo con A (sin repeticion)
+        {
+            if (!(e & BUTTON_A)) { labDraw(); continue; }
+            if (labRow == 12) { patchesSave(); break; }
+            if (labRow == 14) { patchesLoad(); break; }
+            patchesDefault(); patchesErase();               // 13: timbres de fabrica y SRAM borrada
+            for (u8 i = 0; i < 7; i++) labOrig[i] = fmPatches[i];
+            labVar = 0; labMsg = "DEFAULT TONES RESTORED";
+            fxPlay(FX_COGER_OBJETO); labDraw(); hold = 0; continue;
+        }
+        if (d)
+        {
+            if (j & BUTTON_C) d *= 5;
+            if (labRow == 0) { labSong = (labSong + 3 + (d > 0 ? 1 : -1)) % 3; hold = 0; labPlay(); }
+            else if (labRow == 1) { labPat = (labPat + 7 + (d > 0 ? 1 : -1)) % 7; labVar = 0; hold = 0; }
+            else if (labRow == 2)
+            {
+                u8 fb = (fmPatches[labPat].fbAlg >> 3) & 7; labStep(7, &fb, d > 0 ? 1 : -1);
+                fmPatches[labPat].fbAlg = (fb << 3) | (fmPatches[labPat].fbAlg & 7); patchTouch(labPat);
+            }
+            else if (labRow == 11) { labVar = (labVar + 4 + (d > 0 ? 1 : -1)) % 4; labVariant(labVar); patchTouch(labPat); hold = 0; }
+            else { u8 v = labGet(labRow - 3, labCol); labStep(LAB_MAX[labRow - 3], &v, d); labPut(labRow - 3, labCol, v); patchTouch(labPat); }
+        }
+        labDraw();
+    }
+    soundStop();
+    waitRelease();
+}
 static const u16 MENU_ITEMS[3] = { T_M_START, T_M_OPTIONS, T_M_CREDITS };
 static u8 menuCol(void)
 {
@@ -428,8 +548,13 @@ static void titleDraw(u8 sel)
 void titleScreen(void)
 {
     static const u16 CODE[10] = { BUTTON_UP, BUTTON_UP, BUTTON_DOWN, BUTTON_DOWN, BUTTON_LEFT, BUTTON_RIGHT, BUTTON_LEFT, BUTTON_RIGHT, BUTTON_B, BUTTON_A };
+    static const u16 CODE2[10] = { BUTTON_LEFT, BUTTON_LEFT, BUTTON_RIGHT, BUTTON_RIGHT, BUTTON_UP, BUTTON_DOWN, BUTTON_UP, BUTTON_DOWN, BUTTON_B, BUTTON_A };
     soundStop(); titleGfx(); songPlay(&song_menu);
-    u8 sel = 0, code = 0; u16 prev = 0xFFFF, idle = 0;
+    u8 sel = 0, code = 0, code2 = 0; u16 prev = 0xFFFF, idle = 0;
+#ifdef TEST_PATCH
+    labScreen();                // prueba: abre el taller de timbres nada mas llegar al titulo
+    soundStop(); titleGfx(); songPlay(&song_menu);
+#endif
 #ifdef TEST_OPTIONS
     optionsScreen();            // prueba: abre las opciones nada mas llegar al titulo
 #endif
@@ -464,6 +589,18 @@ void titleScreen(void)
             idle = 0; prev = 0xFFFF; continue;
         }
         if (!e) continue;
+        // codigo del taller de timbres (easter egg): igual que el otro, las flechas tambien mueven el menu y la B y la A del final no eligen
+        if (e == CODE2[code2])
+        {
+            bool tail = code2 >= 8;
+            if (++code2 == 10)
+            {
+                code = code2 = 0; fxPlay(FX_COGER_OBJETO); fadeOut(); labScreen(); fadeOut();
+                titleGfx(); songPlay(&song_menu); titleDraw(sel); fadeIn(); prev = 0xFFFF; idle = 0; continue;
+            }
+            if (tail) continue;
+        }
+        else code2 = (e == CODE2[0]) ? 1 : 0;
         // codigo del modo desarrollador: las flechas tambien mueven el menu; la B y la A del final no eligen
         if (e == CODE[code])
         {

@@ -1,6 +1,5 @@
 # Abre una ROM en BlastEm, espera unos segundos y guarda una captura SOLO de su ventana (PrintWindow), luego cierra BlastEm.
-# Uso: powershell -File tools\capture_blastem.ps1 -Rom ports\md\outom.bin -Out captura.png -Wait 6
-om.bin -Out captura.png -Wait 6
+# Uso: powershell -File tools\capture_blastem.ps1 -Rom ports\md\out\rom.bin -Out captura.png -Wait 6
 # Al cerrar BlastEm a la fuerza no se guarda su SRAM (las pruebas no ensucian el record).
 param([string]$Rom, [string]$Out, [int]$Wait = 8)
 Add-Type -AssemblyName System.Drawing

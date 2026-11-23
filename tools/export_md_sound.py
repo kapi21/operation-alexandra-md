@@ -220,7 +220,7 @@ def fx_streams():
 def carr(name, data, typ="u8"):
     return f"const {typ} {name}[{len(data)}] = {{" + ",".join(str(b) for b in data) + "};\n"
 
-SONG_PATCH = {'menu': '4,3,5', 'ingame': '5,3,4'}     # parches de musica (3 bajo, 4 lead, 5 pad) por canal AY: el canal 1 es siempre el bajo
+SONG_PATCH = {'menu': '4,3,5', 'ingame': '5,6,4'}     # parches de musica (3 y 6 bajo, 4 lead, 5 pad; el 6 es el bajo del juego con coro) por canal AY: el canal 1 es siempre el bajo
 
 def main():
     fx = fx_streams_fm()

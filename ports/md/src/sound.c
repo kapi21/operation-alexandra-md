@@ -25,21 +25,53 @@ static u8 mTl[3] = { 0xFF, 0xFF, 0xFF };
 
 // Efectos en FM (YM2612): canales 4 y 5 del chip (0 y 1 aqui), asi no cortan a la musica. Cada efecto lleva su frecuencia y nivel por
 // fotograma (4 bytes: freq u16 = bloque<<11 | F-number, TL, ruido PSG). Todas las escrituras al YM se hacen en soundTick (HInt): fxPlay solo encola.
-typedef struct { u8 fbAlg; u8 op[4][6]; } FmPatch;      // por operador: DT|MUL, TL, RS|AR, AM|D1R, D2R, SL|RR
-static const FmPatch fmPatches[6] = {
-    // 0 "lead": algoritmo 4 (dos pares modulador->portadora), portadoras a 1x y 2x
-    { (3 << 3) | 4, { { 0x01, 34, 31, 0, 0, 0x0F }, { 0x01, 0, 31, 0, 0, 0x0F }, { 0x02, 40, 31, 0, 0, 0x0F }, { 0x02, 10, 31, 0, 0, 0x0F } } },
-    // 1 grave metalico (explosiones, aterrizaje, puerta): mas realimentacion y modulacion
-    { (7 << 3) | 4, { { 0x01, 18, 31, 0, 0, 0x0F }, { 0x01, 0, 31, 0, 0, 0x0F }, { 0x03, 22, 31, 0, 0, 0x0F }, { 0x01, 6, 31, 0, 0, 0x0F } } },
-    // 2 campana (coger/usar objeto): moduladores inarmonicos
-    { (0 << 3) | 4, { { 0x07, 38, 31, 0, 0, 0x0F }, { 0x01, 0, 31, 0, 0, 0x0F }, { 0x05, 44, 31, 0, 0, 0x0F }, { 0x02, 8, 31, 0, 0, 0x0F } } },
-    // 3 bajo (musica): la modulacion decae tras cada nota (pulso con cuerpo)
-    { (5 << 3) | 4, { { 0x01, 26, 31, 10, 0, 0x58 }, { 0x01, 0, 31, 0, 0, 0x0F }, { 0x01, 30, 31, 8, 0, 0x58 }, { 0x01, 8, 31, 0, 0, 0x0F } } },
+static const FmPatch fmDefault[7] = {      // timbres de fabrica; los que suenan estan en fmPatches (RAM) y se pueden cambiar desde el taller de timbres
+    // Timbres afinados de oido en consola con el taller de timbres (23-nov). Valores originales anteriores: docs/timbres_fm.md
+    // 0 "lead": algoritmo 4 (dos pares modulador->portadora), portadoras a 1x y 2x (suave: menos feedback, moduladores y octava mas bajos)
+    { (1 << 3) | 4, { { 0x01, 42, 31, 0, 0, 0x0F }, { 0x01, 0, 31, 0, 0, 0x0F }, { 0x02, 48, 31, 0, 0, 0x0F }, { 0x02, 20, 31, 0, 0, 0x0F } } },
+    // 1 grave metalico (explosiones, aterrizaje, puerta): redondo (casi senoidal)
+    { (3 << 3) | 4, { { 0x01, 34, 31, 0, 0, 0x0F }, { 0x01, 0, 31, 0, 0, 0x0F }, { 0x03, 38, 31, 0, 0, 0x0F }, { 0x01, 22, 31, 0, 0, 0x0F } } },
+    // 2 campana (coger/usar objeto): moduladores inarmonicos, segunda portadora desafinada (coro)
+    { (0 << 3) | 4, { { 0x07, 42, 31, 0, 0, 0x0F }, { 0x01, 0, 31, 0, 0, 0x0F }, { 0x05, 48, 31, 0, 0, 0x0F }, { 0x31, 8, 31, 0, 0, 0x0F } } },
+    // 3 bajo (menu e intro): la modulacion decae tras cada nota (pulso con cuerpo); suave
+    { (3 << 3) | 4, { { 0x01, 34, 31, 10, 0, 0x58 }, { 0x01, 0, 31, 0, 0, 0x0F }, { 0x01, 38, 31, 8, 0, 0x58 }, { 0x01, 18, 31, 0, 0, 0x0F } } },
     // 4 lead (musica): brillante, portadoras a 1x y 2x con modulacion que decae
     { (4 << 3) | 4, { { 0x01, 30, 31, 6, 0, 0x48 }, { 0x01, 0, 31, 0, 0, 0x0F }, { 0x02, 36, 31, 6, 0, 0x48 }, { 0x02, 12, 31, 0, 0, 0x0F } } },
     // 5 pad/arpegio (musica): casi sinusoidal, con un par desafinado para dar cuerpo
     { (2 << 3) | 4, { { 0x01, 46, 31, 0, 0, 0x0F }, { 0x01, 0, 31, 0, 0, 0x0F }, { 0x31, 50, 31, 0, 0, 0x0F }, { 0x31, 6, 31, 0, 0, 0x0F } } },
+    // 6 bajo de la musica del juego: como el 3 pero con la segunda portadora desafinada (coro)
+    { (4 << 3) | 4, { { 0x01, 30, 31, 10, 0, 0x58 }, { 0x01, 0, 31, 0, 0, 0x0F }, { 0x01, 34, 31, 8, 0, 0x58 }, { 0x31, 8, 31, 0, 0, 0x0F } } },
 };
+FmPatch fmPatches[7];
+static volatile u8 vPatchDirty = 0;
+void patchTouch(u8 pat) { vPatchDirty |= 1 << pat; }
+void patchesDefault(void) { memcpy(fmPatches, fmDefault, sizeof(fmPatches)); vPatchDirty = 0x7F; }
+// SRAM: 'TIMB' en el byte 40, suma de los datos (long) en el 44 y los 7 parches desde el 48 (175 bytes); si no cuadra se usan los de fabrica
+#define PATCH_MAGIC 0x54494D42UL
+#define PATCH_OFS 40
+static u32 patchSum(const u8* b) { u32 s = 0; for (u16 i = 0; i < sizeof(fmPatches); i++) s += b[i] * (u32)(i + 1); return s; }
+void patchesLoad(void)
+{
+    patchesDefault();
+    SRAM_enableRO();
+    if (SRAM_readLong(PATCH_OFS) == PATCH_MAGIC)
+    {
+        u8 b[sizeof(fmPatches)];
+        for (u16 i = 0; i < sizeof(b); i++) b[i] = SRAM_readByte(PATCH_OFS + 8 + i);
+        if (patchSum(b) == SRAM_readLong(PATCH_OFS + 4)) memcpy(fmPatches, b, sizeof(b));
+    }
+    SRAM_disable();
+}
+void patchesSave(void)
+{
+    const u8* b = (const u8*) fmPatches;
+    SRAM_enable();
+    for (u16 i = 0; i < sizeof(fmPatches); i++) SRAM_writeByte(PATCH_OFS + 8 + i, b[i]);
+    SRAM_writeLong(PATCH_OFS + 4, patchSum(b));
+    SRAM_writeLong(PATCH_OFS, PATCH_MAGIC);
+    SRAM_disable();
+}
+void patchesErase(void) { SRAM_enable(); SRAM_writeLong(PATCH_OFS, 0); SRAM_disable(); }
 // el parche FM de cada efecto (fxPatch) lo genera tools/export_md_sound.py en sound_data.c
 static const FxDef* fmFx[2] = { NULL, NULL };
 static u16 fmPos[2] = { 0, 0 };
@@ -97,6 +129,11 @@ static void soundTick(void)          // un paso de 50 Hz (lo llama la HInt con u
     {
         sSong = sSongReq; sSongReq = NULL; sPos = 0;
         for (u8 c = 0; c < 3; c++) { YM2612_writeReg(0, 0x28, c); fmLoadP(0, c, sSong->patch[c]); mKeyed[c] = FALSE; mFr[c] = 0xFFFF; mTl[c] = 0xFF; }
+    }
+    if (vPatchDirty)         // taller de timbres: parche cambiado, se recarga en los canales de musica que lo usan
+    {
+        u8 d = vPatchDirty; vPatchDirty = 0;
+        if (sSong) for (u8 c = 0; c < 3; c++) if (d & (1 << sSong->patch[c])) { fmLoadP(0, c, sSong->patch[c]); mTl[c] = 0xFF; }
     }
     const u8* m = NULL;
     if (sSong) { m = sSong->data + (u32)sPos * 10; if (++sPos >= sSong->frames) sPos = sSong->loopTo; }
@@ -164,6 +201,7 @@ HINTERRUPT_CALLBACK hintCb(void)
 void soundInit(void)
 {
     PSG_reset();
+    patchesDefault();
     fmInit();
     sHintRate = IS_PAL_SYSTEM ? 200 : 240;
     VDP_setHIntCounter(HINT_LINES - 1);

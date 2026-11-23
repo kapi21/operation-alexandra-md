@@ -17,7 +17,7 @@ Pantalla de carga e intro del original · título con BEST/LAST SCORE y "MD VERS
 - Revisar las traducciones al francés con alguien nativo.
 - Mirar por qué la música suena aguda en MD.emu (opcional: en consola y en los demás emuladores va bien).
 - **Publicar**: pendiente de la respuesta de 4MHz al permiso (enviado el 22-nov).
-- Afinar de oído los timbres FM con la prueba de sonido.
+- ~~Afinar de oído los timbres FM~~: hecho el 23-nov con el taller de timbres (easter egg del título, ver HANDOFF). Pendiente de pasar a una release (v1.1) cuando haya algo más.
 
 ## 2. Decidido (22 y 23-nov)
 - La intro se queda en inglés (el texto está grabado como imagen).

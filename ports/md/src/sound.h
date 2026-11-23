@@ -12,4 +12,11 @@ void songPlay(const SongDef* sg);
 void soundStop(void);
 void soundVolume(u8 music, u8 fx);        // 0..7 (opciones)
 void soundClick(const u8* f3);           // intro: canal FM 1 con los chasquidos del fotograma actual (NULL = la cancion)
+typedef struct { u8 fbAlg; u8 op[4][6]; } FmPatch;      // por operador: DT|MUL, TL, RS|AR, AM|D1R, D2R, SL|RR
+extern FmPatch fmPatches[7];             // timbres que suenan (RAM); el taller de timbres (menus.c) los edita en vivo
+void patchTouch(u8 pat);                 // avisa a la HInt de que recargue el parche en los canales que lo usan
+void patchesDefault(void);               // timbres de fabrica
+void patchesLoad(void);                  // los guardados en la SRAM o, si no hay, los de fabrica
+void patchesSave(void);
+void patchesErase(void);                 // borra los guardados (vuelve a los de fabrica al arrancar)
 #endif

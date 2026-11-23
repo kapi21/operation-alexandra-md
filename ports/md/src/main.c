@@ -986,6 +986,7 @@ int main(bool hardReset)
     hiLoad();
     bestLoad();
     optLoad();
+    patchesLoad();              // timbres guardados desde el taller de timbres (easter egg del titulo)
 #ifdef TEST_LANG
     opt.lang = TEST_LANG;
 #endif
