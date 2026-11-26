@@ -1,6 +1,22 @@
-# Operation Alexandra MD — Mega Drive remake
+<h1 align="center">Operation Alexandra MD</h1>
+<p align="center"><b>A Sega Mega Drive / Genesis remake of the Amstrad CPC classic</b></p>
 
-[Español](README.md) · **English**
+<p align="center"><a href="README.md">Español</a> · <b>English</b></p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Sega-Mega_Drive_%2F_Genesis-0060A8?logo=sega&logoColor=white" alt="Sega Mega Drive / Genesis">
+  <img src="https://img.shields.io/badge/Original-Amstrad_CPC-C1272D" alt="Amstrad CPC original">
+  <img src="https://img.shields.io/badge/CPCRetroDev_2018-%F0%9F%8F%86_1st_prize-F5B700" alt="CPCRetroDev 2018 first prize">
+  <img src="https://img.shields.io/badge/Tested_on-real_hardware-2EA44F" alt="Tested on real hardware">
+</p>
+<p align="center">
+  <img src="https://img.shields.io/badge/C-Motorola_68000-A8B9CC?logo=c&logoColor=white" alt="C for Motorola 68000">
+  <img src="https://img.shields.io/badge/SGDK-2.11-1D4ED8" alt="SGDK 2.11">
+  <img src="https://img.shields.io/badge/Python-tools-3776AB?logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/MSU--MD-CD_audio-8E44AD" alt="MSU-MD">
+  <img src="https://img.shields.io/badge/License-GPL_v3-blue" alt="GPL v3 license">
+  <a href="https://github.com/kapi21/operation-alexandra-md/releases/tag/final"><img src="https://img.shields.io/badge/Download-final_version-success?logo=github&logoColor=white" alt="Download"></a>
+</p>
 
 <p align="center"><img src="docs/cover.jpg" alt="Operation Alexandra MD: Mega Drive style box art" width="420"></p>
 
@@ -15,9 +31,41 @@
 
 A **Sega Mega Drive / Genesis** remake of *Operation Alexandra* (Amstrad CPC 64 KB, 2018). It stays faithful to the original's gameplay and data while making use of the MD hardware (more colours, FM sound). Tested on real hardware with a Mega EverDrive Pro.
 
-- **CD-quality music (MSU-MD)**: the release includes a pack with McKlain's original music for Mega EverDrive Pro, Mega SD and other MSU-MD devices («MUSIC SOURCE» option: CD / FM). Without MSU-MD the game plays its usual FM music.
+## 💾 Download
 
-## Credits
+From the [final release](https://github.com/kapi21/operation-alexandra-md/releases/tag/final):
+
+| File | Contents |
+|---|---|
+| `operation-alexandra-md.bin` | 768 KB ROM with SRAM, for PAL and NTSC Mega Drive / Genesis (EverDrive-style flash cart) and emulators |
+| `operation-alexandra-md-msu.zip` | The same ROM with CD-quality music for MSU-MD (Mega EverDrive Pro, Mega SD, Mega CD) |
+| `operation-alexandra-md-source.zip` | Source code (GPL v3) |
+
+Tested on PAL and NTSC hardware, Genesis Plus GX, Kega Fusion, PicoDrive and MD.emu.
+
+## 🎮 Features
+
+- 🗺️ All **50 screens** of the original, with every enemy, item, door, the boss and the ending.
+- 📼 The **loading screen and intro** from the original disk.
+- 🎵 McKlain's music and sound effects on the **FM chip**, plus **CD-quality music with MSU-MD** («MUSIC SOURCE» option).
+- ✨ Optional **MD MODE**: screen fades, VDP shadow-mode lighting, particle snow and a parallax sky. With it off, the game looks like the original.
+- 🧭 Mega Drive extras: **pause map** and a **mission report** with your best time.
+- 🌍 Text in **English, Spanish and French**; three difficulty levels.
+- 💾 High score, best time and options saved to **SRAM**.
+
+## 🕹️ Controls
+
+| Button | Action |
+|---|---|
+| **A** | Fire (Up + A: vertical; Up + side + A: diagonal) |
+| **B** | Jump (also Up, if enabled in the options) |
+| **Down** | Crouch |
+| **START** | Pause |
+| **C** (paused) | Map |
+
+Fire and jump can be swapped in the options.
+
+## 🏆 Credits
 
 Original game: Javier García Navarro (@_jgnavarro), code and engine; Rafa Castillo (@Azicuetano), graphics and design; John McKlain (@elmcklain), music and sound effects. Winner of the **first prize at CPCRetroDev 2018**.
 Mega Drive version: Kapitostes, 2026.
@@ -30,4 +78,6 @@ Third-party code used by the original: the **Arkos Tracker** music player by Tar
 
 Trivia from the original: the Tommy Gun you pick up on screen 10 is the authors' nod to *Chicago's 30* (Topo Soft, 1988), whose hero carries the same Thompson submachine gun.
 
-License: **GPL v3**, like the original.
+## 📜 License
+
+**GPL v3**, like the original. All rights to the original game belong to its authors.
