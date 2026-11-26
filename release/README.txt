@@ -1,5 +1,5 @@
-OPERATION ALEXANDRA - MEGA DRIVE VERSION  v1.4
-==============================================
+OPERATION ALEXANDRA - MEGA DRIVE VERSION  (version final)
+=========================================================
 
 Port para Sega Mega Drive / Genesis de "Operation Alexandra" (Amstrad CPC, 2018),
 hecho a partir del codigo fuente publicado por sus autores con licencia GPL v3.
@@ -19,7 +19,7 @@ Villena y Urusergi; algoritmo de Magnus Lind). La Tommy Gun es un guino de los a
 
 
 ARCHIVO
-  operation-alexandra-md-v1.4.bin  -  ROM de 768 KB con SRAM (guarda el record y las opciones).
+  operation-alexandra-md.bin  -  ROM de 768 KB con SRAM (guarda el record y las opciones).
   Funciona en Mega Drive / Genesis PAL y NTSC (cartucho flash tipo EverDrive) y en emuladores.
   Probado en consola PAL y NTSC (Mega EverDrive Pro), Genesis Plus GX, Kega Fusion, PicoDrive
   y MD.emu (en este ultimo la musica suena mas aguda que en la consola).
@@ -27,7 +27,7 @@ ARCHIVO
 
 
 MUSICA EN CALIDAD CD (MSU-MD)
-  operation-alexandra-md-v1.4-msu.zip contiene la misma ROM (.md), un .cue y tres WAV con la musica
+  operation-alexandra-md-msu.zip contiene la misma ROM (.md), un .cue y tres WAV con la musica
   original de McKlain, para Mega EverDrive Pro, Mega SD y equipos con MSU-MD. Copia todo junto a la
   misma carpeta de la tarjeta SD y lanza el .md (el .cue debe llamarse igual que la ROM). En OPCIONES,
   "FUENTE MUSICA" elige CD o FM; sin MSU-MD o sin los WAV el juego suena en FM como siempre. Los
@@ -66,7 +66,9 @@ QUE INCLUYE
 
 
 CAMBIOS
-  v1.4  MODO MD: en las pantallas de nieve el cielo lleva montanas y nubes que avanzan con el
+  Final Version definitiva: el juego ya no muestra numero de version; logo de Kapitostes en la
+        pantalla de carga y en los creditos; en las opciones ya no sale el logo de 4MHz.
+  v1.4MODO MD: en las pantallas de nieve el cielo lleva montanas y nubes que avanzan con el
         viento. Musica en CD mas baja respecto a los efectos; cambiar CD/FM en las opciones se
         oye al momento. Arreglada una linea amarilla en el temblor del jefe.
   v1.3  "MD" junto al logo en la pantalla de carga y en el titulo; en espanol y frances el
