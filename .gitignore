@@ -38,8 +38,9 @@ release/*.md
 release/*.zip
 release/msu-pack-*/
 
-# Paquete de codigo fuente original (referencia local, redundante)
-operation-alexandra/Operation_Alexandra__(CPCRetroDev2018)__SOURCEPACK.zip
+# Juego original de 4MHz (codigo, disco, musica y documentos): se descarga de la web de los autores; queda en local
+# porque lo usan las herramientas de tools/ para generar los datos de ports/md/src/*_data.c
+/operation-alexandra/
 
 # Desarrollo local (no va al repositorio: herramientas, notas y capturas de trabajo)
 /_desarrollo/
@@ -54,7 +55,8 @@ operation-alexandra/Operation_Alexandra__(CPCRetroDev2018)__SOURCEPACK.zip
 !/docs/cover.jpg
 !/docs/screenshot_carga.png
 !/docs/screenshot_titulo.png
-/operation-alexandra/gesture-to-chicagos30/
+!/docs/screenshot_juego1.png
+!/docs/screenshot_juego2.png
 /mapa operation alexandra.jpg
 
 # Descargas de referencia (fuera del repositorio; quedan en local)
