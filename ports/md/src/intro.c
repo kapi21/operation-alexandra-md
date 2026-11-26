@@ -1,5 +1,6 @@
 #include <genesis.h>
 #include "intro_data.h"
+#include "kap_data.h"
 #include "title_data.h"
 #include "sound.h"
 #include "game.h"
@@ -37,6 +38,24 @@ static void cpcPal(const u16* p17)            // 16 tintas + borde (en el vblank
 }
 static void cpcBlack(void) { static const u16 z[17] = { 0 }; cpcPal(z); }
 
+// Logo de KAPITOSTES encima del recuadro de 4MHz (abajo a la izquierda, x 8..73, y 180..207): 36x27 px en dos sprites (4x4 tiles + 1x4)
+// con prioridad, para que quede sobre la imagen (plano B con prioridad). Tiles detras de la fuente del titulo; colores en PAL3.
+#define KAPL_X 23
+#define KAPL_Y 151
+static u16 kaplSpr[8];                  // estatico: la DMA lo lee de la RAM
+static void loaderLogo(bool on, u16 base)
+{
+    memset(kaplSpr, 0, sizeof(kaplSpr));        // apagado: y = 0 (fuera de la pantalla) y enlace 0 (fin de la lista)
+    if (on)
+    {
+        VDP_loadTileData((const u32*) kapl_tiles, base, KAPL_NTILES, CPU);
+        PAL_setPalette(PAL3, kapl_pal, CPU);
+        kaplSpr[0] = 128 + KAPL_Y; kaplSpr[1] = (SPRITE_SIZE(4, 4) << 8) | 1; kaplSpr[2] = TILE_ATTR_FULL(PAL3, TRUE, FALSE, FALSE, base); kaplSpr[3] = 128 + KAPL_X;
+        kaplSpr[4] = 128 + KAPL_Y; kaplSpr[5] = SPRITE_SIZE(1, 4) << 8;     kaplSpr[6] = TILE_ATTR_FULL(PAL3, TRUE, FALSE, FALSE, base + 16); kaplSpr[7] = 128 + KAPL_X + 32;
+    }
+    DMA_doDma(DMA_VRAM, kaplSpr, VDP_SPRITE_TABLE, 8, 2);
+}
+
 bool loaderScreen(void)                 // TRUE si se pulso un boton (salta tambien la intro)
 {
     VDP_setEnable(FALSE);
@@ -48,15 +67,18 @@ bool loaderScreen(void)                 // TRUE si se pulso un boton (salta tamb
     VDP_loadTileData((const u32*) title_tiles, titleBase, TITLE_NTILES, CPU);
     PAL_setPalette(PAL2, title_pal, CPU);
     titleText("MD VERSION KAPITOSTES 2026", 7, 26, 3);         // bajo la imagen, en el borde (fila 26 = lineas 212-219)
+    loaderLogo(TRUE, titleBase + TITLE_NTILES);
     cpcPal(ld_pal);
     VDP_setEnable(TRUE);
     u16 prev = 0xFFFF;
-    for (u16 f = 0; f < 250; f++)              // ~5 s (el original la muestra mientras carga el juego)
+    bool skip = FALSE;
+    for (u16 f = 0; f < 250 && !skip; f++)     // ~5 s (el original la muestra mientras carga el juego)
     {
         frameEnd();
-        if (anyPress(&prev)) return TRUE;
+        skip = anyPress(&prev);
     }
-    return FALSE;
+    frameEnd(); loaderLogo(FALSE, 0);          // fuera el logo antes de la intro (sus tiles reutilizan esa zona)
+    return skip;
 }
 
 void introPlay(void)                   // pelicula grabada de la intro: cambios de celdas y de paleta por fotograma + su musica

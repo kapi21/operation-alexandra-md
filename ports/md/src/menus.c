@@ -90,7 +90,7 @@ static void creditsScreen(bool ending)
     titleCenter(TX(T_C_GFX), 11, C_PURPLE);        titleCenter("AZICUETANO", 12, C_RED1);
     titleCenter(TX(T_C_SOUND), 13, C_PURPLE);      titleCenter("MCKLAIN", 14, C_RED1);
     titleCenter(TX(T_C_TESTING), 15, C_PURPLE);    titleCenter("BLACKMORES JGONZA METR81 POMEZ666", 16, C_RED1);
-    titleCenter(TX(T_C_MD), 18, C_GREEN);          titleCenter("KAPITOSTES 2026 V" GAME_VERSION, 19, C_RED2);
+    titleCenter(TX(T_C_MD), 18, C_GREEN);          titleCenter("KAPITOSTES 2026", 19, C_RED2);
     if (ending) titleCenter(TX(T_C_THANKS), 24, C_RED2);
     fadeIn();
     waitRelease();
@@ -567,7 +567,7 @@ static void titleDraw(u8 sel)
     titleText(TX(T_BEST), 22 - strlen(TX(T_BEST)), 7, C_GREEN);  titleNumber(hiScore, 23, 7, C_GREEN);
     titleText(TX(T_LAST), 22 - strlen(TX(T_LAST)), 8, C_RED1);   titleNumber(score, 23, 8, C_RED1);
     titleMenu(sel);
-    titleCenter("MD VERSION KAPITOSTES 2026 V" GAME_VERSION, 19, C_RED2);
+    titleCenter("MD VERSION KAPITOSTES 2026", 19, C_RED2);
     titleText("COPYRIGHT 2018", 10, 21, C_PURPLE);
     if (devMode) titleCenter(TX(T_DEVMODE), 24, C_GREEN);
 }
