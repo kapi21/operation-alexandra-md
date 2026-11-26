@@ -52,6 +52,7 @@ release/msu-pack-*/
 # Codigo del juego: solo en local (el repo es un escaparate; el codigo va en el zip de la release)
 /ports/
 /imagen/
+/itchio/
 /everdrive/
 /docs/*
 !/docs/cover.jpg
