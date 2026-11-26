@@ -48,8 +48,9 @@ release/msu-pack-*/
 /ROADMAP.md
 /*.code-workspace
 /archive/README.md
-/tools/*
-!/tools/fix_rom_header.py
+/tools/
+# Codigo del juego: solo en local (el repo es un escaparate; el codigo va en el zip de la release)
+/ports/
 /everdrive/
 /docs/*
 !/docs/cover.jpg
