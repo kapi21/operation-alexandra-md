@@ -10,6 +10,7 @@
 #include "sound_data.h"
 #include "intro.h"
 #include "intro_data.h"
+#include "kap_data.h"
 #include "game.h"
 #include "test.h"
 // ---------------- pantalla de titulo (original: PANTALLA_MENU, Ppal.asm inicio_menu + Pinta_texto_Menu) ----------------
@@ -63,6 +64,18 @@ static void menuItem(const char* t, u8 col, u8 row, bool sel)
     menuArrow(col - 2, row, sel);
     titleText(t, col, row, sel ? C_RED2 : C_RED1);
 }
+// Logos del fondo del titulo (pantalla 0): el de 4MHz esta en el plano B, filas 20-21, columnas 25-29 (34x14 px: x 200..233, y 160..173).
+// En las opciones se quita; en los creditos va el de KAPITOSTES en el lado contrario (espejo: columnas 12-14, x 96..119), en PAL3.
+#define KAP_TILE_BASE (TITLE_TILE_BASE + TITLE_NTILES)
+static void logo4mhzHide(void) { VDP_clearTileMapRect(BG_B, 25, 20, 5, 2); }
+static void logoKapShow(void)
+{
+    VDP_loadTileData((const u32*) kap_tiles, KAP_TILE_BASE, KAP_NTILES, CPU);
+    palSafe(48, kap_pal, 16);
+    for (u8 r = 0; r < KAP_H; r++)
+        for (u8 c = 0; c < KAP_W; c++)
+            VDP_setTileMapXY(BG_B, TILE_ATTR_FULL(PAL3, FALSE, FALSE, FALSE, KAP_TILE_BASE + r * KAP_W + c), 12 + c, 20 + r);
+}
 static void waitRelease(void) { while (JOY_readJoypad(JOY_1) & (BUTTON_A | BUTTON_B | BUTTON_C | BUTTON_START)) frameEnd(); }
 
 // ---------------- creditos (opcion del titulo y tras la pantalla final) ----------------
@@ -71,6 +84,7 @@ static void creditsScreen(bool ending)
     if (ending) soundStop();
     titleGfx();
     if (ending) songPlay(&song_menu);
+    logoKapShow();
     titleCenter(TX(T_C_ORIGINAL), 7, C_GREEN);
     titleCenter(TX(T_C_PROGRAM), 9, C_PURPLE);    titleCenter("JGNAVARRO", 10, C_RED1);
     titleCenter(TX(T_C_GFX), 11, C_PURPLE);        titleCenter("AZICUETANO", 12, C_RED1);
@@ -350,6 +364,7 @@ static void optionsScreen(void)
 {
     u8 sel = 0; u16 prev = 0xFFFF;
     bool songChanged = FALSE, musicOn = TRUE;
+    logo4mhzHide();
     optDraw(sel);
     fadeIn();
     for (;;)
@@ -394,7 +409,7 @@ static void optionsScreen(void)
         else if (sel == OP_INTRO)
         {
             fadeOut(); introPlay(); cpcEnd();
-            titleGfx(); songPlay(&song_menu); songChanged = FALSE; musicOn = TRUE;
+            titleGfx(); logo4mhzHide(); songPlay(&song_menu); songChanged = FALSE; musicOn = TRUE;
             optDraw(sel); fadeIn(); prev = 0xFFFF;
         }
         else if (sel == OP_CLEAR)
