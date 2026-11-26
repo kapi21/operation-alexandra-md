@@ -1,6 +1,6 @@
 # Operation Alexandra MD — remake para Mega Drive
 
-<p align="center"><img src="docs/cover.jpg" alt="Operation Alexandra: póster con la portada oficial y capturas del juego" width="420"></p>
+<p align="center"><img src="docs/cover.jpg" alt="Operation Alexandra MD: carátula al estilo de Mega Drive" width="420"></p>
 
 <p align="center">
   <img src="docs/screenshot_carga.png" alt="Pantalla de carga de la versión Mega Drive" width="400">
