@@ -1,5 +1,7 @@
 # Operation Alexandra MD — remake para Mega Drive
 
+**Español** · [English](README.en.md)
+
 <p align="center"><img src="docs/cover.jpg" alt="Operation Alexandra MD: carátula al estilo de Mega Drive" width="420"></p>
 
 <p align="center">
@@ -17,12 +19,12 @@ Remake para **Sega Mega Drive** de *Operation Alexandra* (Amstrad CPC 64 KB, 201
 
 ## Créditos
 
-Juego original: Javier García Navarro (@_jgnavarro), código y motor; Rafa Castillo (@Azicuetano), gráficos y diseño; John McKlain (@elmcklain), música y efectos.
+Juego original: Javier García Navarro (@_jgnavarro), código y motor; Rafa Castillo (@Azicuetano), gráficos y diseño; John McKlain (@elmcklain), música y efectos. Ganador del **primer premio del CPCRetroDev 2018**.
 Versión Mega Drive: Kapitostes, 2026.
 
 El juego original, con su código fuente, se descarga de la web de sus autores, [4MHz](https://www.4mhz.es).
 
-Driver **MSU-MD** de Krikzz ([krikzz/msu-md](https://github.com/krikzz/msu-md), licencia MIT, en `ports/md/msu/`).
+Driver **MSU-MD** de Krikzz ([krikzz/msu-md](https://github.com/krikzz/msu-md), licencia MIT, incluido en el código fuente de la release).
 
 Código de terceros que usa el original: reproductor de música **Arkos Tracker** de Targhan (la música de la versión Mega Drive sale de un port a Python de su reproductor) y descompresor **Exomizer 2** (Metalbrain, optimizado por Antonio Villena y Urusergi; algoritmo de Magnus Lind), con el que va comprimido el juego en el disco.
 
