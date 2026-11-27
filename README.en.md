@@ -1,5 +1,5 @@
 <h1 align="center">Operation Alexandra MD</h1>
-<p align="center"><b>A Sega Mega Drive / Genesis remake of the Amstrad CPC classic</b></p>
+<p align="center"><b>An unofficial Sega Mega Drive / Genesis port of the Amstrad CPC classic</b></p>
 
 <p align="center"><a href="README.md">Español</a> · <b>English</b></p>
 
@@ -29,7 +29,9 @@
   <img src="docs/screenshot_juego2.png" alt="Gameplay in the Mega Drive version" width="400">
 </p>
 
-A **Sega Mega Drive / Genesis** remake of *Operation Alexandra* (Amstrad CPC 64 KB, 2018). It stays faithful to the original's gameplay and data while making use of the MD hardware (more colours, FM sound). Tested on real hardware with a Mega EverDrive Pro.
+An unofficial **Sega Mega Drive / Genesis** port of *Operation Alexandra* (Amstrad CPC 64 KB, 2018). It stays faithful to the original's gameplay and data while making use of the MD hardware (more colours, FM sound). Tested on real hardware with a Mega EverDrive Pro.
+
+This is a fan project: it is not a 4MHz product and has no relation to their *Operation Alexandra EX* for NES.
 
 ## 💾 Download
 

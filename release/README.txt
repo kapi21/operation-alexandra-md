@@ -1,7 +1,7 @@
 OPERATION ALEXANDRA - MEGA DRIVE VERSION  (version final)
 =========================================================
 
-Port para Sega Mega Drive / Genesis de "Operation Alexandra" (Amstrad CPC, 2018),
+Port no oficial para Sega Mega Drive / Genesis de "Operation Alexandra" (Amstrad CPC, 2018),
 hecho a partir del codigo fuente publicado por sus autores con licencia GPL v3.
 
 Juego original (4MHz, CPCRetroDev 2018)
@@ -94,7 +94,7 @@ LICENCIA
 ----------------------------------------------------------------------------------------
 ENGLISH
 
-Sega Mega Drive / Genesis port of "Operation Alexandra" (Amstrad CPC, 2018, by 4MHz),
+Unofficial Sega Mega Drive / Genesis port of "Operation Alexandra" (Amstrad CPC, 2018, by 4MHz),
 built from the authors' GPL v3 source code. Original game by JGNavarro (code),
 Azicuetano (graphics and design) and McKlain (music). Mega Drive version by Kapitostes, 2026.
 Third-party code in the original: Arkos Tracker player by Targhan (the music comes from a Python port of
