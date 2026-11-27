@@ -37,7 +37,7 @@ From the [final release](https://github.com/kapi21/operation-alexandra-md/releas
 
 | File | Contents |
 |---|---|
-| `operation-alexandra-md.bin` | 768 KB ROM with SRAM, for PAL and NTSC Mega Drive / Genesis (EverDrive-style flash cart) and emulators |
+| `operation-alexandra-md.bin` | 896 KB ROM with SRAM, for PAL and NTSC Mega Drive / Genesis (EverDrive-style flash cart) and emulators |
 | `operation-alexandra-md-msu.zip` | The same ROM with CD-quality music for MSU-MD (Mega EverDrive Pro, Mega SD, Mega CD) |
 | `operation-alexandra-md-source.zip` | Source code (GPL v3) |
 
@@ -48,8 +48,8 @@ Tested on PAL and NTSC hardware, Genesis Plus GX, Kega Fusion, PicoDrive and MD.
 - 🗺️ All **50 screens** of the original, with every enemy, item, door, the boss and the ending.
 - 📼 The **loading screen and intro** from the original disk.
 - 🎵 McKlain's music and sound effects on the **FM chip**, plus **CD-quality music with MSU-MD** («MUSIC SOURCE» option).
-- ✨ Optional **MD MODE**: screen fades, VDP shadow-mode lighting, particle snow and a parallax sky. With it off, the game looks like the original.
-- 🧭 Mega Drive extras: **pause map** and a **mission report** with your best time.
+- ✨ Optional **MD MODE**: screen fades, VDP shadow-mode lighting, particle snow, a parallax sky and, on the title screen, PRESS START BUTTON, a shine across the logo and wavy transitions. With it off, the game looks like the original.
+- 🧭 Mega Drive extras: **pause map**, a **mission report** with your best time and, once you finish the game, the **FM LAB** to tweak the FM timbres.
 - 🌍 Text in **English, Spanish and French**; three difficulty levels.
 - 💾 High score, best time and options saved to **SRAM**.
 

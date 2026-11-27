@@ -64,3 +64,7 @@ release/msu-pack-*/
 
 # Descargas de referencia (fuera del repositorio; quedan en local)
 /archive/downloads/
+# logos de KAPITOSTES y kit de prensa de 4MHz (los lee tools/export_md_splash.py): solo en local
+KAP_LOGO/
+4MHz-PressKit/
+4MHz-PressKit.zip

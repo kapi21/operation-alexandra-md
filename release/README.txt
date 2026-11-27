@@ -19,7 +19,7 @@ Villena y Urusergi; algoritmo de Magnus Lind). La Tommy Gun es un guino de los a
 
 
 ARCHIVO
-  operation-alexandra-md.bin  -  ROM de 768 KB con SRAM (guarda el record y las opciones).
+  operation-alexandra-md.bin  -  ROM de 896 KB con SRAM (guarda el record y las opciones).
   Funciona en Mega Drive / Genesis PAL y NTSC (cartucho flash tipo EverDrive) y en emuladores.
   Probado en consola PAL y NTSC (Mega EverDrive Pro), Genesis Plus GX, Kega Fusion, PicoDrive
   y MD.emu (en este ultimo la musica suena mas aguda que en la consola).
@@ -48,11 +48,14 @@ MENU DEL TITULO
   START GAME / OPTIONS / CREDITS
   Opciones: idioma (ingles, espanol, frances), volumen de musica y efectos, dificultad
   (facil, normal = la del original, dificil), botones, arriba = saltar, MODO MD,
-  prueba de sonido, ver la intro y borrar el record.
+  prueba de sonido, ver la intro y borrar el record. Al terminar el juego aparece ademas
+  FM LAB, un taller para retocar los timbres FM de la musica y los efectos.
 
   MODO MD (desactivado por defecto; el juego es entonces como el original):
   fundidos de pantalla, penumbra con el modo sombra de la Mega Drive, nieve con particulas,
   y en las pantallas de nieve un cielo con montanas y nubes que avanzan con el viento.
+  En el titulo: PRESS START BUTTON, un brillo que recorre el logo y transiciones con ondulacion
+  al entrar y salir de las opciones y los creditos.
 
 
 QUE INCLUYE
@@ -67,7 +70,9 @@ QUE INCLUYE
 
 CAMBIOS
   Final Version definitiva: el juego ya no muestra numero de version; logo de Kapitostes en la
-        pantalla de carga y en los creditos; en las opciones ya no sale el logo de 4MHz.
+        pantalla de carga y en los creditos; en las opciones ya no sale el logo de 4MHz. Al encender, KAPITOSTES PRESENTS y
+        ORIGINAL GAME BY 4MHZ. MODO MD en el titulo: PRESS START BUTTON, brillo en el logo y
+        ondulacion al entrar y salir de opciones y creditos. FM LAB al terminar el juego.
   v1.4MODO MD: en las pantallas de nieve el cielo lleva montanas y nubes que avanzan con el
         viento. Musica en CD mas baja respecto a los efectos; cambiar CD/FM en las opciones se
         oye al momento. Arreglada una linea amarilla en el temblor del jefe.
@@ -106,4 +111,5 @@ music, for Mega EverDrive Pro, Mega SD and other MSU-MD devices. Copy everything
 the .md (the .cue must be named like the ROM). OPTIONS > MUSIC SOURCE selects CD or FM; without MSU-MD or the WAV files
 the game plays FM as usual. MSU-MD driver by Krikzz (MIT license).
 MD extras: pause map (visited areas) and a mission report at the end (time, kills, items,
-areas explored). Tested on PAL and NTSC hardware, Genesis Plus GX, Kega Fusion, PicoDrive, MD.emu.
+areas explored). MD MODE on the title screen: PRESS START BUTTON, a shine across the logo and wavy
+transitions. Finishing the game unlocks FM LAB in the options (an FM timbre editor). Tested on PAL and NTSC hardware, Genesis Plus GX, Kega Fusion, PicoDrive, MD.emu.
