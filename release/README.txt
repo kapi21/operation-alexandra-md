@@ -73,7 +73,8 @@ CAMBIOS
         pantalla de carga y en los creditos; en las opciones ya no sale el logo de 4MHz. Al encender, KAPITOSTES PRESENTS y
         ORIGINAL GAME BY 4MHZ. MODO MD en el titulo: PRESS START BUTTON, brillo en el logo y
         ondulacion al entrar y salir de opciones y creditos. FM LAB al terminar el juego.
-        Arreglado un parpadeo de los textos de las opciones al mover el cursor.
+        Arreglado un parpadeo de los textos de las opciones al mover el cursor. En el titulo,
+        MD VERSION KAPITOSTES 2026 bajo COPYRIGHT 2018, con fondo negro.
   v1.4MODO MD: en las pantallas de nieve el cielo lleva montanas y nubes que avanzan con el
         viento. Musica en CD mas baja respecto a los efectos; cambiar CD/FM en las opciones se
         oye al momento. Arreglada una linea amarilla en el temblor del jefe.
