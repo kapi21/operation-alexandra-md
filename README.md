@@ -35,6 +35,8 @@ Es un proyecto de aficionado: no es un producto de 4MHz ni tiene relación con s
 
 ## 💾 Descarga
 
+Página del juego en itch.io: **[kapitostes.itch.io/operation-alexandra-md](https://kapitostes.itch.io/operation-alexandra-md)**
+
 En la [release final](https://github.com/kapi21/operation-alexandra-md/releases/tag/final):
 
 | Archivo | Contenido |
